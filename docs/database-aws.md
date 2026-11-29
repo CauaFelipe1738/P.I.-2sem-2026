@@ -132,8 +132,8 @@ O arquivo SQL versionado permite recuperar o estado inicial do banco, mas não s
 
 A infraestrutura utiliza o AWS Academy Learner Lab, estando sujeita aos limites de créditos, duração das sessões e políticas de disponibilidade dos recursos.
 
-## 12. Conclusão
+## 12. Conclusão e Alinhamento com Flyway (v1.1.0)
 
-A implantação do PostgreSQL no Amazon RDS foi realizada com sucesso, incluindo importação dos dados, configuração de segurança, criação do usuário da aplicação e validação do acesso.
+A implantação do PostgreSQL no Amazon RDS foi realizada com sucesso, incluindo importação inicial, configuração de segurança, criação do usuário da aplicação (`monitoramento_app`) e validação do acesso.
 
-A infraestrutura encontra-se preparada para a próxima etapa de integração com o backend, mediante configuração da conectividade de rede.
+> **Atualização da v1.1.0 (29/11/2026 — Ambiente Integrado `edulytics-db`)**: o schema oficial em produção na instância Amazon RDS (`edulytics-db`, PostgreSQL `17.11`, VPC `vpc-0fb243699a94708f5`, `sg-0c0bf7f51ce0ffff1` restrito exclusivamente ao SG da EC2 `sg-077d75b5b0e659302`) passou a ser versionado e aplicado automaticamente pelo **Flyway (`V1` a `V4`)**, com conexão validada em **TLSv1.3 (`TLS_AES_256_GCM_SHA384`)**, retenção de backup automático de 7 dias e snapshot manual `edulytics-initial-2026`. O arquivo `monitoramento_academico.sql` permanece preservado como baseline/referência histórica de carga inicial.

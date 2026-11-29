@@ -192,9 +192,14 @@ erDiagram
 
 ---
 
-## 9. Status da Entrega v1 e Próxima Etapa (AWS)
+## 9. Ambiente de Demonstração na Nuvem (AWS) e Status v1
 
-- **Banco de Dados, Backend (`1.1.0`), Frontend (`1.1.0`), Ciência de Dados, DevOps CI/CD e Documentação**: consolidados, integrados e validados pelas **4 esteiras CI/CD** no GitHub Actions (`ci.yml`, `backend-ci.yml`, `fullstack-e2e.yml`, `data-science-ci.yml`).
-- **Próximas etapas planejadas**:
-  1. Provisionamento manual completo na **AWS** (CloudFront HTTPS + S3 + EC2 Nginx TLS + Amazon RDS PostgreSQL 17 com runbook de inicialização/desligamento e evidências finais de URL).
-  2. Envio de e-mail SMTP/SES para recuperação de senha institucional.
+- **URL Pública HTTPS (Frontend SPA + API REST `/api/v1`)**: `https://54-87-140-243.sslip.io` *(EC2 `t3.small` + Nginx Reverse Proxy TLS Let's Encrypt conectado ao Amazon RDS PostgreSQL `17.11` com `TLSv1.3`)*
+- **Healthcheck / Info Públicos**: `https://54-87-140-243.sslip.io/actuator/health` · `https://54-87-140-243.sslip.io/actuator/info`
+- **Hospedagem Estática S3**: `http://edulytics-frontend-301771136171.s3-website-us-east-1.amazonaws.com` *(bucket `edulytics-frontend-301771136171`; CloudFront bloqueado por política IAM do AWS Academy Learner Lab)*
+- **Credenciais de Demonstração**:
+  - **Professor**: `ana@exemplo.com` / `123456` (ou `bruno@exemplo.com` / `123456`)
+  - **Aluno**: `carla@exemplo.com` / `123456` (ou `diego@exemplo.com`, `elisa@exemplo.com`, `felipe@exemplo.com` / `123456`)
+- **Observação AWS Academy Learner Lab**: por limites de sessão e créditos do laboratório educacional, EC2 e RDS podem ser pausados entre apresentações (ver runbook de Start/Stop em [`docs/GUIA_DEPLOY_AWS.md`](./docs/GUIA_DEPLOY_AWS.md)).
+- **Status Geral v1**: Banco de Dados (Flyway `V1`–`V4`), Backend (`1.1.0`), Frontend (`1.1.0`), Ciência de Dados, DevOps CI/CD (**4 esteiras verdes**) e Infraestrutura AWS implantados e validados (`npm run test:smoke:cloud`).
+- **Evolução futura (v2+)**: envio automático de e-mails SMTP/SES para recuperação de senha institucional.
