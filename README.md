@@ -172,6 +172,7 @@ erDiagram
 - **Planejamento Arquitetural Completo (Banco, Backend, Frontend)**: [`docs/plano/`](./docs/plano/00-visao-geral.md)
 - **Relatório Acadêmico (Mini TCC ABNT)**: [`docs/MiniTCC_frontend2026.pdf`](./docs/MiniTCC_frontend2026.pdf)
 - **Deploy Estático em Nuvem (Amazon S3)**: [`docs/frontend-s3.md`](./docs/frontend-s3.md)
+- **Guia Operacional Completo AWS (EC2/RDS/S3/HTTPS/Rollback)**: [`docs/GUIA_DEPLOY_AWS.md`](./docs/GUIA_DEPLOY_AWS.md)
 
 ---
 
