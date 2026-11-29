@@ -655,6 +655,17 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
     return aula
   }
 
+  if (method === 'DELETE' && (match = cleanPath.match(/^\/aulas\/(\d+)$/))) {
+    requireProfessor(user)
+    const id = Number(match[1])
+    const idx = db.aulas.findIndex((a) => a.id === id)
+    if (idx < 0) throw problem(404, 'Aula não encontrada', `Aula ${id} não existe.`)
+    db.aulas.splice(idx, 1)
+    db.frequencias = db.frequencias.filter((f) => f.aulaId !== id)
+    saveDb()
+    return null
+  }
+
   if (method === 'GET' && (match = cleanPath.match(/^\/aulas\/(\d+)\/frequencias$/))) {
     const aulaId = Number(match[1])
     if (!db.aulas.some((a) => a.id === aulaId)) {
@@ -691,13 +702,21 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
     for (const item of itens) {
       const alunoId = Number(item.alunoId)
       const statusPresenca = item.statusPresenca || STATUS_PRESENCA.PRESENTE
+      const justificativa = String(item.justificativa || '').trim()
+      if (statusPresenca === STATUS_PRESENCA.FALTA_JUSTIFICADA && !justificativa) {
+        throw problem(
+          422,
+          'Justificativa obrigatória',
+          'Para registrar FALTA_JUSTIFICADA é obrigatório preencher a justificativa.',
+        )
+      }
       const presente = isPresencaContabilizada({ statusPresenca })
       const existente = db.frequencias.find((f) => f.aulaId === aulaId && f.alunoId === alunoId)
       if (existente) {
         Object.assign(existente, {
           statusPresenca,
           presente,
-          justificativa: item.justificativa || '',
+          justificativa,
           checklistAula: Array.isArray(item.checklistAula) ? item.checklistAula : [],
           observacao: item.observacao || '',
         })
@@ -709,7 +728,7 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
           alunoId,
           statusPresenca,
           presente,
-          justificativa: item.justificativa || '',
+          justificativa,
           checklistAula: Array.isArray(item.checklistAula) ? item.checklistAula : [],
           observacao: item.observacao || '',
         }
@@ -727,15 +746,105 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
     const freq = db.frequencias.find((f) => f.id === id)
     if (!freq) throw problem(404, 'Frequência não encontrada', `Registro ${id} não existe.`)
     const statusPresenca = body.statusPresenca || freq.statusPresenca
+    const justificativa = body.justificativa !== undefined ? String(body.justificativa) : freq.justificativa
+    if (statusPresenca === STATUS_PRESENCA.FALTA_JUSTIFICADA && !justificativa.trim()) {
+      throw problem(
+        422,
+        'Justificativa obrigatória',
+        'Para registrar FALTA_JUSTIFICADA é obrigatório preencher a justificativa.',
+      )
+    }
     Object.assign(freq, {
       statusPresenca,
       presente: isPresencaContabilizada({ statusPresenca }),
-      justificativa: body.justificativa ?? freq.justificativa,
+      justificativa,
       checklistAula: body.checklistAula ?? freq.checklistAula,
       observacao: body.observacao ?? freq.observacao,
     })
     saveDb()
     return { ...freq, alunoNome: db.alunos.find((a) => a.id === freq.alunoId)?.nomeCompleto || '' }
+  }
+
+  if (method === 'POST' && cleanPath === '/importacoes/frequencias') {
+    requireProfessor(user)
+    const csvContent = String(body?.csvContent || '')
+    if (!csvContent.trim()) {
+      throw problem(422, 'CSV vazio', 'Informe o conteúdo CSV de frequências para importação.')
+    }
+    const origem = String(body?.origem || 'upload-csv').trim() || 'upload-csv'
+    const lines = csvContent
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '\n')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+    const headerRaw = (lines[0] || '').replace(/^\uFEFF/, '')
+    const delim = headerRaw.includes(';') ? ';' : ','
+    const headers = headerRaw.split(delim).map((h) => h.trim().toLowerCase())
+    const iAula = headers.indexOf('aula_id')
+    const iAluno = headers.indexOf('aluno_id')
+    const iStatus = headers.indexOf('status_presenca')
+    const iJust = headers.indexOf('justificativa')
+    const iObs = headers.indexOf('observacao')
+    if (iAula < 0 || iAluno < 0 || iStatus < 0) {
+      throw problem(422, 'Cabeçalho inválido', 'Colunas obrigatórias: aula_id, aluno_id, status_presenca.')
+    }
+    const chaves = new Set()
+    const erros = []
+    let aceitos = 0
+    for (let i = 1; i < lines.length; i += 1) {
+      const cols = lines[i].split(delim)
+      const aulaId = Number((cols[iAula] || '').trim())
+      const alunoId = Number((cols[iAluno] || '').trim())
+      const status = String(cols[iStatus] || '').trim().toUpperCase()
+      const justificativa = iJust >= 0 ? String(cols[iJust] || '').trim() : ''
+      const observacao = iObs >= 0 ? String(cols[iObs] || '').trim() : ''
+      const motivos = []
+      if (!Number.isInteger(aulaId) || !db.aulas.some((a) => a.id === aulaId)) motivos.push('aula_id inválido ou inexistente')
+      if (!Number.isInteger(alunoId) || !db.alunos.some((a) => a.id === alunoId)) motivos.push('aluno_id inválido ou inexistente')
+      if (!Object.values(STATUS_PRESENCA).includes(status)) motivos.push(`status_presenca inválido: ${status}`)
+      else if (status === STATUS_PRESENCA.FALTA_JUSTIFICADA && !justificativa) {
+        motivos.push('justificativa obrigatória para FALTA_JUSTIFICADA')
+      }
+      const key = `${aulaId}:${alunoId}`
+      if (Number.isInteger(aulaId) && Number.isInteger(alunoId)) {
+        if (chaves.has(key)) motivos.push(`presença duplicada no CSV (${key})`)
+        chaves.add(key)
+      }
+      if (motivos.length) {
+        erros.push({ linha: i + 1, motivo: motivos.join('; '), conteudo: lines[i] })
+        continue
+      }
+      const existente = db.frequencias.find((f) => f.aulaId === aulaId && f.alunoId === alunoId)
+      if (existente) {
+        Object.assign(existente, {
+          statusPresenca: status,
+          presente: isPresencaContabilizada({ statusPresenca: status }),
+          justificativa,
+          observacao,
+        })
+      } else {
+        db.frequencias.push({
+          id: db.nextIds.frequencia++,
+          aulaId,
+          alunoId,
+          statusPresenca: status,
+          presente: isPresencaContabilizada({ statusPresenca: status }),
+          justificativa,
+          checklistAula: [],
+          observacao,
+        })
+      }
+      aceitos += 1
+    }
+    saveDb()
+    return {
+      origem,
+      totalLinhas: Math.max(0, lines.length - 1),
+      aceitos,
+      rejeitados: erros.length,
+      erros,
+    }
   }
 
   // 4. Avaliações e Notas
@@ -815,6 +924,17 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
     av.status = 'CORRIGIDA'
     saveDb()
     return av
+  }
+
+  if (method === 'DELETE' && (match = cleanPath.match(/^\/avaliacoes\/(\d+)$/))) {
+    requireProfessor(user)
+    const id = Number(match[1])
+    const idx = db.avaliacoes.findIndex((a) => a.id === id)
+    if (idx < 0) throw problem(404, 'Avaliação não encontrada', `Avaliação ${id} não existe.`)
+    db.avaliacoes.splice(idx, 1)
+    db.alunoAvaliacoes = db.alunoAvaliacoes.filter((n) => n.avaliacaoId !== id)
+    saveDb()
+    return null
   }
 
   if (method === 'GET' && (match = cleanPath.match(/^\/avaliacoes\/(\d+)\/notas$/))) {
@@ -897,18 +1017,20 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
     if (!body.alunoId || !body.titulo || !body.descricao) {
       throw problem(400, 'Dados inválidos', 'Aluno, título e descrição são obrigatórios.')
     }
+    const tipoCom = String(body.tipo || 'DESEMPENHO').toUpperCase()
+    const visivelFinal = tipoCom === 'SAUDE' ? false : Boolean(body.visivelAluno ?? false)
     const novo = {
       id: db.nextIds.comentario++,
       alunoId: Number(body.alunoId),
       professorId: user.professorId,
       disciplinaTurmaId: body.disciplinaTurmaId ? Number(body.disciplinaTurmaId) : null,
       titulo: body.titulo,
-      tipo: body.tipo || 'DESEMPENHO',
+      tipo: tipoCom,
       classificacao: body.classificacao || 'NEUTRO',
       descricao: body.descricao,
       checklistItens: Array.isArray(body.checklistItens) ? body.checklistItens : [],
       acaoAcompanhamento: body.acaoAcompanhamento || '',
-      visivelAluno: Boolean(body.visivelAluno ?? false),
+      visivelAluno: visivelFinal,
       dataComentario: new Date().toISOString(),
     }
     db.comentarios.push(novo)
@@ -925,17 +1047,29 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
     const id = Number(match[1])
     const com = db.comentarios.find((c) => c.id === id)
     if (!com) throw problem(404, 'Comentário não encontrado', `Comentário ${id} não existe.`)
+    const tipoEfetivo = String(body.tipo ?? com.tipo).toUpperCase()
+    const visivelSolicitado = body.visivelAluno !== undefined ? Boolean(body.visivelAluno) : com.visivelAluno
     Object.assign(com, {
       titulo: body.titulo ?? com.titulo,
-      tipo: body.tipo ?? com.tipo,
+      tipo: tipoEfetivo,
       classificacao: body.classificacao ?? com.classificacao,
       descricao: body.descricao ?? com.descricao,
       checklistItens: body.checklistItens ?? com.checklistItens,
       acaoAcompanhamento: body.acaoAcompanhamento ?? com.acaoAcompanhamento,
-      visivelAluno: body.visivelAluno !== undefined ? Boolean(body.visivelAluno) : com.visivelAluno,
+      visivelAluno: tipoEfetivo === 'SAUDE' ? false : visivelSolicitado,
     })
     saveDb()
     return com
+  }
+
+  if (method === 'DELETE' && (match = cleanPath.match(/^\/comentarios\/(\d+)$/))) {
+    requireProfessor(user)
+    const id = Number(match[1])
+    const idx = db.comentarios.findIndex((c) => c.id === id)
+    if (idx < 0) throw problem(404, 'Comentário não encontrado', `Comentário ${id} não existe.`)
+    db.comentarios.splice(idx, 1)
+    saveDb()
+    return null
   }
 
   if (method === 'GET' && cleanPath === '/planos-acompanhamento') {
@@ -1000,6 +1134,16 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
     return plano
   }
 
+  if (method === 'DELETE' && (match = cleanPath.match(/^\/planos-acompanhamento\/(\d+)$/))) {
+    requireProfessor(user)
+    const id = Number(match[1])
+    const idx = db.planos.findIndex((p) => p.id === id)
+    if (idx < 0) throw problem(404, 'Plano não encontrado', `Plano ${id} não existe.`)
+    db.planos.splice(idx, 1)
+    saveDb()
+    return null
+  }
+
   // 6. Indicadores, Relatórios e Área do Aluno
   if (method === 'GET' && cleanPath === '/indicadores/desempenho') {
     requireProfessor(user)
@@ -1011,7 +1155,8 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
     const turmasFiltradas = db.turmas.filter(
       (t) =>
         (!query.cursoId || t.cursoId === Number(query.cursoId)) &&
-        (!query.turmaId || t.id === Number(query.turmaId)),
+        (!query.turmaId || t.id === Number(query.turmaId)) &&
+        (!query.periodoId || t.periodoId === Number(query.periodoId)),
     )
     const pearsonX = []
     const pearsonY = []
@@ -1086,6 +1231,8 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
         })
       }
 
+      const aulasTurma = db.aulas.filter((a) => dtIds.has(a.disciplinaTurmaId) && a.status !== 'CANCELADA')
+      const aulasRealizadas = aulasTurma.filter((a) => a.status === 'REALIZADA').length
       resumoPorTurma.push({
         turmaId: turma.id,
         turmaNome: turma.nomeTurma,
@@ -1094,6 +1241,7 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
         taxaFrequenciaMedia: calcularTaxaFrequencia(freqsTurma),
         percentualAbaixo75: comFreq ? Math.round((abaixo75 * 100) / comFreq) : null,
         mediaNotasPonderada: calcularMediaPonderada(notasTurma),
+        taxaAderenciaAulas: aulasTurma.length ? Math.round((aulasRealizadas * 100) / aulasTurma.length) : null,
       })
     }
 

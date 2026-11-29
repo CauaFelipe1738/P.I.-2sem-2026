@@ -3,4 +3,4 @@
 from .analytics import run_analytics
 from .etl import run_etl
 
-__all__ = ["run_etl", "run_analytics"]
+__all__ = ["run_analytics", "run_etl"]

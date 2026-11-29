@@ -55,3 +55,13 @@ pip install -r data_science/requirements.txt
 PYTHONPATH=data_science/src pytest -v data_science/tests
 PYTHONPATH=data_science/src python -m edulytics_ds.pipeline --output-dir data_science/data/output
 ```
+
+---
+
+## 4. Limitações Estatísticas, Viés de Dados Sintéticos e Interpretação Ética
+
+1. **Amostragem sintética e tamanho amostral**: os datasets versionados em `data/sample/` e `data_science/data/raw/` são 100% fictícios (em conformidade com a LGPD) e possuem amostra reduzida para permitir inspeção determinística em testes automatizados; por isso, o coeficiente de correlação de Pearson ($r$) não deve ser generalizado como causalidade institucional fora de séries históricas mais amplas.
+2. **Sensibilidade a desvio padrão nulo**: em turmas muito pequenas ou homogêneas, se todos os estudantes tiverem a mesma frequência ou a mesma média ponderada, `calcular_correlacao_pearson` retorna `None` explicitamente em vez de gerar divisão por zero (`NaN`).
+3. **Interpretação ética e humana do Score de Risco (`0–100`)**: o score é exclusivamente **um indicador de priorização pedagógica**, transparente e auditável (lista os `fatores` objetivos que somaram pontos), jamais uma decisão automatizada de reprovação ou exclusão do estudante.
+4. **Governança e qualidade dos dados**: registros rejeitados (duplicidades, notas fora de intervalo `[0, valor_total]`, `FALTA_JUSTIFICADA` sem justificativa ou chaves órfãs) não são descartados silenciosamente — ficam documentados em `rejected/rejeitados.csv`, `etl_report.json` e `etl_execution_log.json`.
+

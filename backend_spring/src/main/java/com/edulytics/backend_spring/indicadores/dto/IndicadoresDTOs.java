@@ -98,7 +98,8 @@ public final class IndicadoresDTOs {
         int totalAlunos,
         Integer taxaFrequenciaMedia,
         Integer percentualAbaixo75,
-        Double mediaNotasPonderada
+        Double mediaNotasPonderada,
+        Integer taxaAderenciaAulas
     ) {}
 
     public record RiscoAlunoDTO(

@@ -3,7 +3,7 @@ import test, { after, before, beforeEach } from 'node:test'
 import { createApiHttpServer } from '../scripts/mock-http-server.mjs'
 import { resetMockDb } from '../src/services/mockApiServer.js'
 import { setRuntimeTransport, setStoredToken } from '../src/services/apiClient.js'
-import { checkApiHealth } from '../src/services/healthService.js'
+import { checkApiHealth, fetchApiInfo } from '../src/services/healthService.js'
 import * as authService from '../src/services/authService.js'
 import * as academicoService from '../src/services/academicoService.js'
 import * as aulasService from '../src/services/aulasService.js'
@@ -204,4 +204,47 @@ test('HTTP real: healthService reporta DOWN quando backend está inacessível', 
   } finally {
     process.env.VITE_API_URL = baseUrl
   }
+})
+
+test('HTTP real: DELETE (#138), #133/#136, importação CSV e /actuator/info funcionam ponta a ponta', async () => {
+  const info = await fetchApiInfo()
+  assert.equal(info?.app?.version, '1.1.0')
+
+  await authService.login({ email: 'ana@exemplo.com', senha: '123456' })
+  await assert.rejects(
+    () =>
+      aulasService.saveFrequenciasEmLote(1, [
+        { alunoId: 1, statusPresenca: 'FALTA_JUSTIFICADA', justificativa: '' },
+      ]),
+    (err) => err.status === 422,
+  )
+
+  const comSaude = await comentariosService.createComentario({
+    alunoId: 1,
+    disciplinaTurmaId: 1,
+    titulo: 'Sigilo HTTP #137',
+    tipo: 'SAUDE',
+    classificacao: 'ATENCAO',
+    descricao: 'Sigilo',
+    visivelAluno: true,
+  })
+  assert.equal(comSaude.visivelAluno, false)
+  await comentariosService.deleteComentario(comSaude.id)
+
+  const csvRes = await aulasService.importarFrequenciasCsv(
+    'aula_id,aluno_id,status_presenca,justificativa,observacao\n1,2,PRESENTE,,OK\n1,2,PRESENTE,,Dup',
+    'contrato.csv',
+  )
+  assert.equal(csvRes.aceitos, 1)
+  assert.equal(csvRes.rejeitados, 1)
+
+  const aulaTmp = await aulasService.createAula({
+    disciplinaTurmaId: 1,
+    dataAula: '2026-06-19',
+    horarioInicio: '19:00',
+    horarioFim: '20:30',
+    conteudo: 'Aula HTTP Delete',
+    status: 'PLANEJADA',
+  })
+  await aulasService.deleteAula(aulaTmp.id)
 })

@@ -74,6 +74,16 @@ export function createApiHttpServer({ enableTestEndpoints = false } = {}) {
       return
     }
 
+    if (method === 'GET' && pathname === '/actuator/info') {
+      sendJson(res, 200, {
+        app: {
+          name: 'EDULYTICS API Contract Server',
+          version: '1.1.0',
+        },
+      })
+      return
+    }
+
     if (enableTestEndpoints && method === 'POST' && pathname === '/__test/reset') {
       resetMockDb()
       sendJson(res, 200, { reset: true })
@@ -103,7 +113,8 @@ export function createApiHttpServer({ enableTestEndpoints = false } = {}) {
           sendJson(res, 204, null)
           return
         }
-        const statusCode = method === 'POST' && !apiPath.startsWith('/auth/') ? 201 : 200
+        const statusCode =
+          method === 'POST' && !apiPath.startsWith('/auth/') && !apiPath.startsWith('/importacoes/') ? 201 : 200
         sendJson(res, statusCode, result)
       } catch (err) {
         const status = Number(err?.status) || 500

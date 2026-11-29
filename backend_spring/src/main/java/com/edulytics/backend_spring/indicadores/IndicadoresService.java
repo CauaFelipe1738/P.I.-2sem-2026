@@ -308,6 +308,7 @@ public class IndicadoresService {
         List<Turma> turmas = turmaRepository.findAll().stream()
             .filter(t -> cursoId == null || Objects.equals(t.getCursoId(), cursoId))
             .filter(t -> turmaId == null || Objects.equals(t.getId(), turmaId))
+            .filter(t -> periodoId == null || Objects.equals(t.getPeriodoId(), periodoId))
             .toList();
 
         Map<Long, String> cursoNomeMap = new HashMap<>();
@@ -395,6 +396,17 @@ public class IndicadoresService {
             }
 
             Integer pctAbaixo = comFreqCount > 0 ? (int) Math.round((abaixo75Count * 100.0) / comFreqCount) : null;
+            List<Aula> aulasValidasTurma = todasAulas.stream()
+                .filter(a -> dtTurma.contains(a.getDisciplinaTurmaId()))
+                .filter(a -> a.getStatus() != Aula.Status.CANCELADA)
+                .toList();
+            long aulasRealizadasTurma = aulasValidasTurma.stream()
+                .filter(a -> a.getStatus() == Aula.Status.REALIZADA)
+                .count();
+            Integer aderenciaAulas = aulasValidasTurma.isEmpty()
+                ? null
+                : (int) Math.round((aulasRealizadasTurma * 100.0) / aulasValidasTurma.size());
+
             resumoPorTurma.add(new ResumoTurmaAnalyticsDTO(
                 turma.getId(),
                 turma.getNomeTurma(),
@@ -402,7 +414,8 @@ public class IndicadoresService {
                 alunosIdsTurma.size(),
                 calcularTaxaFrequencia(freqsTurma),
                 pctAbaixo,
-                calcularMediaPonderada(notasTurma, avTurmaMap)
+                calcularMediaPonderada(notasTurma, avTurmaMap),
+                aderenciaAulas
             ));
         }
 
