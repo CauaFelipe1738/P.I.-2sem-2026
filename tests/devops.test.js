@@ -201,3 +201,29 @@ test('DevOps Gate 6: artefatos de Ciência de Dados, Dicionário LGPD e workflow
     assert.match(content, /origem/, `Dataset ${csvName} deve conter coluna de origem`)
   }
 })
+
+test('DevOps Gate 7: entregáveis obrigatórios (PDF legível, fonte MD, ADRs, data/sample e scripts DB) existem', () => {
+  const pdfPath = path.join(ROOT, 'docs', 'plano-projeto-integrador-ii.pdf')
+  assert.equal(fs.existsSync(pdfPath), true, 'PDF obrigatório docs/plano-projeto-integrador-ii.pdf ausente')
+  const pdfBuf = fs.readFileSync(pdfPath)
+  assert.ok(pdfBuf.length > 5000, 'docs/plano-projeto-integrador-ii.pdf parece vazio ou incompleto')
+  assert.equal(pdfBuf.subarray(0, 5).toString('ascii'), '%PDF-', 'Arquivo deve possuir assinatura %PDF- válida')
+
+  const mdSourcePath = path.join(ROOT, 'docs', 'plano-projeto-integrador-ii.md')
+  assert.equal(fs.existsSync(mdSourcePath), true, 'Fonte editável docs/plano-projeto-integrador-ii.md ausente')
+
+  for (const adr of [
+    'README.md',
+    'ADR-001-arquitetura-dados-e-etl.md',
+    'ADR-002-estrategia-nuvem-aws.md',
+    'ADR-003-seguranca-jwt-e-lgpd.md',
+    'ADR-004-escopo-v1-e-extensao-opcional.md',
+  ]) {
+    assert.equal(fs.existsSync(path.join(ROOT, 'docs', 'decisoes', adr)), true, `ADR ausente: ${adr}`)
+  }
+
+  assert.equal(fs.existsSync(path.join(ROOT, 'data', 'sample', 'README.md')), true)
+  assert.equal(fs.existsSync(path.join(ROOT, 'data', 'sample', 'frequencias.csv')), true)
+  assert.equal(fs.existsSync(path.join(ROOT, 'infra', 'database', '04_funcoes_e_procedures_postgres.sql')), true)
+  assert.equal(fs.existsSync(path.join(ROOT, 'infra', 'database', 'backup_restore.sh')), true)
+})
