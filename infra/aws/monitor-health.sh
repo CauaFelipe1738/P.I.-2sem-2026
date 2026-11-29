@@ -23,7 +23,9 @@ fi
 
 ERRORS_5XX=0
 if command -v docker >/dev/null 2>&1 && [[ -f "${COMPOSE_FILE}" ]]; then
-  ERRORS_5XX="$(docker compose -f "${COMPOSE_FILE}" logs --since 5m nginx 2>/dev/null | grep -E '" [5][0-9]{2} ' | wc -l | tr -d ' ' || echo "0")"
+  RAW_5XX="$( (docker compose -f "${COMPOSE_FILE}" logs --since 5m nginx 2>/dev/null || true) | grep -Ec '" [5][0-9]{2} ' || true )"
+  ERRORS_5XX="$(printf '%s' "${RAW_5XX}" | tr -dc '0-9')"
+  ERRORS_5XX="${ERRORS_5XX:-0}"
 fi
 
 ALERT_FLAG="OK"
