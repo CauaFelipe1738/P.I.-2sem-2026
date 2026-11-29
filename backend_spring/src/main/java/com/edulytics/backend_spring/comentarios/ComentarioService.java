@@ -88,6 +88,7 @@ public class ComentarioService {
             throw new ResourceNotFoundException("Aluno " + req.alunoId() + " não encontrado.");
         }
         Long profId = user.perfilId() != null ? user.perfilId() : 1L;
+        boolean visivelAluno = aplicarRegraLgpdSaude(req.tipo(), req.visivelAluno() != null && req.visivelAluno());
         Comentario com = new Comentario(
             req.alunoId(),
             profId,
@@ -98,7 +99,7 @@ public class ComentarioService {
             req.descricao(),
             serializeList(req.checklistItens()),
             req.acaoAcompanhamento(),
-            req.visivelAluno(),
+            visivelAluno,
             Instant.now()
         );
         Comentario salvo = comentarioRepository.save(com);
@@ -112,6 +113,11 @@ public class ComentarioService {
         Comentario com = comentarioRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Comentário " + id + " não encontrado."));
         ComentarioDTO anterior = toDTO(com);
+        String tipoEfetivo = req.tipo() != null && !req.tipo().isBlank() ? req.tipo() : com.getTipo();
+        boolean visivelEfetivo = aplicarRegraLgpdSaude(
+            tipoEfetivo,
+            req.visivelAluno() != null ? req.visivelAluno() : com.isVisivelAluno()
+        );
         com.atualizar(
             req.titulo(),
             req.tipo(),
@@ -119,12 +125,22 @@ public class ComentarioService {
             req.descricao(),
             req.checklistItens() != null ? serializeList(req.checklistItens()) : null,
             req.acaoAcompanhamento(),
-            req.visivelAluno()
+            visivelEfetivo
         );
         Comentario salvo = comentarioRepository.save(com);
         ComentarioDTO dto = toDTO(salvo);
         auditoriaService.registrar("comentario", "UPDATE", anterior, dto);
         return dto;
+    }
+
+    /**
+     * Garante em nível de domínio que comentários do tipo SAUDE jamais fiquem visíveis no painel do aluno (LGPD #136).
+     */
+    private boolean aplicarRegraLgpdSaude(String tipo, boolean visivelSolicitado) {
+        if (tipo != null && "SAUDE".equalsIgnoreCase(tipo.trim())) {
+            return false;
+        }
+        return visivelSolicitado;
     }
 
     @Transactional
