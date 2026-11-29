@@ -300,6 +300,8 @@ Assim que executar os passos acima no console AWS Academy:
 | **Amazon RDS PostgreSQL** | `edulytics-db` (`db.t3.micro`, PostgreSQL `17.11`, `20 GiB gp3`, `PubliclyAccessible=false`, backup 7 dias, snapshot `edulytics-initial-2026`) | `available` · Flyway `V1`–`V4` `t` · `TLSv1.3` |
 | **Amazon EC2 (API + Proxy TLS)** | `i-0fa4892def05b26c3` (`t3.small`, Amazon Linux 2023, IP `54.87.140.243`, systemd `edulytics.service`, logrotate 14d) | `running` · Let's Encrypt válido até `2027-02-27` |
 | **URL Pública HTTPS (SPA + API)** | `https://54-87-140-243.sslip.io` (`/actuator/health = UP`, `/actuator/info = 1.1.0`) | `npm run test:smoke:cloud` **6/6 PASS** |
+| **Swagger UI & OpenAPI HTTPS** | `https://54-87-140-243.sslip.io/swagger-ui/index.html` e `/v3/api-docs` (`forward-headers-strategy=framework`) | Proxied para `backend:8080` pelo Nginx TLS |
+| **pgAdmin 4 HTTPS (RDS TLS)** | `https://54-87-140-243.sslip.io/pgadmin/` (container `edulytics-pgadmin`, servidor `EDULYTICS RDS` pré-registrado via `pgadmin-servers.json`) | Portas `5050` e `5432` privadas; login por credencial em `.env` |
 | **Amazon S3 (Site Estático)** | `edulytics-frontend-301771136171` (`http://edulytics-frontend-301771136171.s3-website-us-east-1.amazonaws.com`, SSE-S3 AES256) | `HTTP 200` (CloudFront bloqueado por IAM no Academy) |
 | **Observabilidade CloudWatch** | Log Group `/edulytics/ec2/api` (14d) · Métricas `Edulytics/API` (`HealthUp`, `Http5xxLast5m`) · Alarmes `edulytics-api-health-down` e `edulytics-api-http-5xx` | Ativo (cron 5 min) |
 | **Pipeline Ciência de Dados Batch** | Execução contra RDS via TLS (`run-analytics-cloud.sh` -> `cloud-live`) | `ETL 6 válidos / 0 rejeitados`, `Pearson r = 0.9`, 3 PNGs |

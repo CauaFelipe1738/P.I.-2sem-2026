@@ -245,6 +245,7 @@ test('DevOps Gate 8: manifestos de implantação AWS, smoke test nuvem e guia op
   assert.match(composeEc2, /max-size:\s*"?10m"?/)
   assert.match(composeEc2, /sslmode=require/)
   assert.match(composeEc2, /JPA_DDL_AUTO/)
+  assert.match(composeEc2, /^\s*pgadmin:/m)
 
   const nginxTlsPath = path.join(ROOT, 'infra', 'aws', 'nginx.ec2.conf')
   assert.equal(fs.existsSync(nginxTlsPath), true, 'infra/aws/nginx.ec2.conf ausente')
@@ -252,7 +253,16 @@ test('DevOps Gate 8: manifestos de implantação AWS, smoke test nuvem e guia op
   assert.match(nginxTls, /listen\s+443\s+ssl;/)
   assert.match(nginxTls, /Strict-Transport-Security/)
   assert.match(nginxTls, /location\s+\/api\//)
+  assert.match(nginxTls, /location\s+\/swagger-ui\//)
+  assert.match(nginxTls, /location\s+\/v3\/api-docs\//)
+  assert.match(nginxTls, /location\s+\/pgadmin\//)
   assert.match(nginxTls, /try_files\s+\$uri\s+\$uri\/\s+\/index\.html;/)
+
+  assert.equal(
+    fs.existsSync(path.join(ROOT, 'infra', 'aws', 'pgadmin-servers.json')),
+    true,
+    'infra/aws/pgadmin-servers.json ausente',
+  )
 
   assert.equal(
     fs.existsSync(path.join(ROOT, 'infra', 'aws', 'nginx.ec2.http-bootstrap.conf')),

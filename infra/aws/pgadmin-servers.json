@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "EDULYTICS RDS (PostgreSQL 17)",
+      "Group": "AWS Academy",
+      "Host": "edulytics-db.cieik9rg9vqr.us-east-1.rds.amazonaws.com",
+      "Port": 5432,
+      "MaintenanceDB": "monitoramento_academico",
+      "Username": "monitoramento_app",
+      "SSLMode": "require"
+    }
+  }
+}
