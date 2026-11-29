@@ -32,11 +32,12 @@ import com.edulytics.backend_spring.turmas.Turma;
 import com.edulytics.backend_spring.turmas.TurmaRepository;
 import com.edulytics.backend_spring.usuarios.Usuario;
 import com.edulytics.backend_spring.usuarios.UsuarioRepository;
-import org.springframework.boot.CommandLineRunner;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -48,7 +49,7 @@ import java.time.LocalTime;
 public class DevSeedConfig {
 
     @Bean
-    CommandLineRunner seedDevData(
+    SmartInitializingSingleton seedDevData(
         UsuarioRepository usuarioRepository,
         ProfessorRepository professorRepository,
         AlunoRepository alunoRepository,
@@ -65,9 +66,10 @@ public class DevSeedConfig {
         AlunoAvaliacaoRepository alunoAvaliacaoRepository,
         ComentarioRepository comentarioRepository,
         PlanoRepository planoRepository,
-        PasswordEncoder passwordEncoder
+        PasswordEncoder passwordEncoder,
+        TransactionTemplate transactionTemplate
     ) {
-        return args -> {
+        return () -> transactionTemplate.executeWithoutResult(status -> {
             if (usuarioRepository.count() > 0) {
                 return;
             }
@@ -162,6 +164,6 @@ public class DevSeedConfig {
                 LocalDate.of(2026, 5, 19), LocalDate.of(2026, 6, 15),
                 "EM_ACOMPANHAMENTO", "Participou da primeira tutoria"
             ));
-        };
+        });
     }
 }
