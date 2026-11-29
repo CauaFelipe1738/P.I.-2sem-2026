@@ -227,3 +227,55 @@ test('DevOps Gate 7: entregáveis obrigatórios (PDF legível, fonte MD, ADRs, d
   assert.equal(fs.existsSync(path.join(ROOT, 'infra', 'database', '04_funcoes_e_procedures_postgres.sql')), true)
   assert.equal(fs.existsSync(path.join(ROOT, 'infra', 'database', 'backup_restore.sh')), true)
 })
+
+test('DevOps Gate 8: manifestos de implantação AWS, smoke test nuvem e guia operacional estão íntegros', () => {
+  const composeEc2Path = path.join(ROOT, 'infra', 'aws', 'docker-compose.ec2.yml')
+  assert.equal(fs.existsSync(composeEc2Path), true, 'infra/aws/docker-compose.ec2.yml ausente')
+  const composeEc2 = fs.readFileSync(composeEc2Path, 'utf8')
+  assert.match(composeEc2, /restart:\s*unless-stopped/)
+  assert.match(composeEc2, /max-size:\s*"?10m"?/)
+  assert.match(composeEc2, /sslmode=require/)
+  assert.match(composeEc2, /JPA_DDL_AUTO/)
+
+  const nginxTlsPath = path.join(ROOT, 'infra', 'aws', 'nginx.ec2.conf')
+  assert.equal(fs.existsSync(nginxTlsPath), true, 'infra/aws/nginx.ec2.conf ausente')
+  const nginxTls = fs.readFileSync(nginxTlsPath, 'utf8')
+  assert.match(nginxTls, /listen\s+443\s+ssl;/)
+  assert.match(nginxTls, /Strict-Transport-Security/)
+  assert.match(nginxTls, /location\s+\/api\//)
+  assert.match(nginxTls, /try_files\s+\$uri\s+\$uri\/\s+\/index\.html;/)
+
+  assert.equal(
+    fs.existsSync(path.join(ROOT, 'infra', 'aws', 'nginx.ec2.http-bootstrap.conf')),
+    true,
+    'infra/aws/nginx.ec2.http-bootstrap.conf ausente',
+  )
+
+  const envEc2Path = path.join(ROOT, 'infra', 'aws', '.env.ec2.example')
+  assert.equal(fs.existsSync(envEc2Path), true, 'infra/aws/.env.ec2.example ausente')
+  const envEc2 = fs.readFileSync(envEc2Path, 'utf8')
+  assert.match(envEc2, /^DB_URL=/m)
+  assert.match(envEc2, /^JWT_SECRET=/m)
+  assert.match(envEc2, /^CORS_ALLOWED_ORIGINS=/m)
+
+  for (const scriptFile of [
+    'ec2-bootstrap.sh',
+    'deploy-frontend-s3.sh',
+    'smoke-test-cloud.mjs',
+    'monitor-health.sh',
+    'run-analytics-cloud.sh',
+  ]) {
+    assert.equal(
+      fs.existsSync(path.join(ROOT, 'infra', 'aws', scriptFile)),
+      true,
+      `Script AWS ausente: infra/aws/${scriptFile}`,
+    )
+  }
+
+  const guiaPath = path.join(ROOT, 'docs', 'GUIA_DEPLOY_AWS.md')
+  assert.equal(fs.existsSync(guiaPath), true, 'docs/GUIA_DEPLOY_AWS.md ausente')
+  const guia = fs.readFileSync(guiaPath, 'utf8')
+  for (const keyword of ['Amazon RDS', 'Amazon EC2', 'HTTPS', 'Rollback', 'AWS Academy']) {
+    assert.match(guia, new RegExp(keyword, 'i'), `Seção obrigatória ausente em docs/GUIA_DEPLOY_AWS.md: ${keyword}`)
+  }
+})
