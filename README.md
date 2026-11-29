@@ -195,6 +195,8 @@ erDiagram
 ## 9. Ambiente de Demonstração na Nuvem (AWS) e Status v1
 
 - **URL Pública HTTPS (Frontend SPA + API REST `/api/v1`)**: `https://54-87-140-243.sslip.io` *(EC2 `t3.small` + Nginx Reverse Proxy TLS Let's Encrypt conectado ao Amazon RDS PostgreSQL `17.11` com `TLSv1.3`)*
+- **Swagger UI / OpenAPI HTTPS**: `https://54-87-140-243.sslip.io/swagger-ui/index.html` · `https://54-87-140-243.sslip.io/v3/api-docs`
+- **pgAdmin 4 HTTPS (RDS Privado)**: `https://54-87-140-243.sslip.io/pgadmin/` *(acesso protegido por credenciais do `.env` da EC2; portas `5050`, `8080` e `5432` permanecem fechadas à Internet)*
 - **Healthcheck / Info Públicos**: `https://54-87-140-243.sslip.io/actuator/health` · `https://54-87-140-243.sslip.io/actuator/info`
 - **Hospedagem Estática S3**: `http://edulytics-frontend-301771136171.s3-website-us-east-1.amazonaws.com` *(bucket `edulytics-frontend-301771136171`; CloudFront bloqueado por política IAM do AWS Academy Learner Lab)*
 - **Credenciais de Demonstração**:
