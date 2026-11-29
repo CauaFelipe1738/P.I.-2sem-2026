@@ -2,7 +2,6 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-
 from edulytics_ds.analytics import (
     calcular_correlacao_pearson,
     calcular_media_ponderada,

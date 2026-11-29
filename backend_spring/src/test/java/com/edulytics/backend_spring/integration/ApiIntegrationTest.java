@@ -415,7 +415,7 @@ class ApiIntegrationTest {
     @Test
     void regrasFaltaJustificada134SaudeLgpd137ImportacaoCsvViewsEInfo() throws Exception {
         String profToken = login("ana@exemplo.com", "123456");
-        String alunoToken = login("carla@aluno.com", "123456");
+        String alunoToken = login("carla@exemplo.com", "123456");
 
         // Cria aula própria para testes #134 e importação CSV
         MvcResult aulaRes = mockMvc.perform(post("/api/v1/aulas")

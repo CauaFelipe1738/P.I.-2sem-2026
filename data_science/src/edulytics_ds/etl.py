@@ -6,7 +6,7 @@ import json
 import re
 import time
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -228,18 +228,18 @@ def run_etl(
     motivos = Counter(item["motivo_rejeicao"] for item in rejeitados)
     report = {
         "frequencias": {
-            "lidos": int(len(frequencias_raw)),
-            "validos": int(len(frequencias_clean)),
-            "rejeitados": int(len(rej_freq)),
+            "lidos": len(frequencias_raw),
+            "validos": len(frequencias_clean),
+            "rejeitados": len(rej_freq),
         },
         "notas": {
-            "lidos": int(len(notas_raw)),
-            "validos": int(len(notas_clean)),
-            "rejeitados": int(len(rej_notas)),
+            "lidos": len(notas_raw),
+            "validos": len(notas_clean),
+            "rejeitados": len(rej_notas),
         },
-        "total_lidos": int(len(frequencias_raw) + len(notas_raw)),
-        "total_validos": int(len(frequencias_clean) + len(notas_clean)),
-        "total_rejeitados": int(len(rejeitados)),
+        "total_lidos": len(frequencias_raw) + len(notas_raw),
+        "total_validos": len(frequencias_clean) + len(notas_clean),
+        "total_rejeitados": len(rejeitados),
         "motivos": dict(motivos),
     }
     (out_path / "etl_report.json").write_text(
@@ -248,19 +248,19 @@ def run_etl(
     )
     duration_ms = round((time.perf_counter() - started_at) * 1000.0, 2)
     execution_log = {
-        "executed_at_utc": datetime.now(timezone.utc).isoformat(),
+        "executed_at_utc": datetime.now(UTC).isoformat(),
         "duration_ms": duration_ms,
         "raw_dir": str(raw_path),
         "schema_valid": True,
         "arquivos_validados": sorted(schema_summary.keys()),
         "totais_por_tabela": {
-            "turmas": int(len(turmas)),
-            "alunos": int(len(alunos)),
-            "aulas": int(len(aulas)),
-            "frequencias_validas": int(len(frequencias_clean)),
-            "avaliacoes": int(len(avaliacoes)),
-            "notas_validas": int(len(notas_clean)),
-            "comentarios_validos": int(len(comentarios_clean)),
+            "turmas": len(turmas),
+            "alunos": len(alunos),
+            "aulas": len(aulas),
+            "frequencias_validas": len(frequencias_clean),
+            "avaliacoes": len(avaliacoes),
+            "notas_validas": len(notas_clean),
+            "comentarios_validos": len(comentarios_clean),
         },
         "total_rejeitados": report["total_rejeitados"],
         "rejeicoes_por_motivo": dict(motivos),

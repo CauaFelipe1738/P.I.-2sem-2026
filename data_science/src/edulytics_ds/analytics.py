@@ -22,7 +22,7 @@ def calcular_taxa_frequencia(statuses: list[str]) -> int | None:
     if not statuses:
         return None
     presentes = sum(1 for st in statuses if is_presenca_contabilizada(st))
-    return int(round((presentes * 100.0) / len(statuses)))
+    return round((presentes * 100.0) / len(statuses))
 
 
 def calcular_media_ponderada(notas_e_pesos: list[tuple[float, float, float]]) -> float | None:
@@ -65,15 +65,15 @@ def calcular_risco_estudante(
 
     if taxa_frequencia is not None and taxa_frequencia < CORTE_PRESENCA_PERCENTUAL:
         deficit = CORTE_PRESENCA_PERCENTUAL - taxa_frequencia
-        freq_pts = min(50, int(round(deficit * 1.5)) + (10 if taxa_frequencia < 65 else 0))
+        freq_pts = min(50, round(deficit * 1.5) + (10 if taxa_frequencia < 65 else 0))
         fatores.append(f"Frequência em {taxa_frequencia}% (abaixo do corte de {CORTE_PRESENCA_PERCENTUAL}%)")
 
     if media_ponderada is not None and media_ponderada < 7.0:
-        nota_pts = min(35, int(round((7.0 - media_ponderada) * 10.0)) + (5 if media_ponderada < 6.0 else 0))
+        nota_pts = min(35, round((7.0 - media_ponderada) * 10.0) + (5 if media_ponderada < 6.0 else 0))
         rotulo = "crítica (< 6.0)" if media_ponderada < 6.0 else "abaixo de 7.0"
         fatores.append(f"Média ponderada {rotulo}: {media_ponderada}")
 
-    obs_pts = min(15, int(round(max(0, ocorrencias_atencao) * 7.5)))
+    obs_pts = min(15, round(max(0, ocorrencias_atencao) * 7.5))
     if ocorrencias_atencao > 0:
         fatores.append(f"{ocorrencias_atencao} registro(s) pedagógico(s) de atenção/negativo")
 
@@ -169,11 +169,11 @@ def run_analytics(processed_dir: str | Path, output_dir: str | Path | None = Non
         ]
         alunos_turma = [a for a in alunos_risco if a["turma_id"] == tid and a["taxa_frequencia"] is not None]
         abaixo = sum(1 for a in alunos_turma if a["taxa_frequencia"] < CORTE_PRESENCA_PERCENTUAL)
-        pct_abaixo = int(round((abaixo * 100.0) / len(alunos_turma))) if alunos_turma else None
+        pct_abaixo = round((abaixo * 100.0) / len(alunos_turma)) if alunos_turma else None
         aulas_turma_df = aulas[(aulas["turma_id"] == tid) & (aulas["status"].astype(str).str.upper() != "CANCELADA")]
         aulas_realizadas = int((aulas_turma_df["status"].astype(str).str.upper() == "REALIZADA").sum())
         taxa_aderencia = (
-            int(round((aulas_realizadas * 100.0) / len(aulas_turma_df)))
+            round((aulas_realizadas * 100.0) / len(aulas_turma_df))
             if len(aulas_turma_df) > 0
             else None
         )
@@ -202,7 +202,7 @@ def run_analytics(processed_dir: str | Path, output_dir: str | Path | None = Non
             {
                 "periodo_nome": str(periodo_nome),
                 "media_ponderada_notas": calcular_media_ponderada(tuplas_p),
-                "total_avaliacoes_lancadas": int(len(grp)),
+                "total_avaliacoes_lancadas": len(grp),
             }
         )
 
@@ -231,10 +231,10 @@ def run_analytics(processed_dir: str | Path, output_dir: str | Path | None = Non
             comparativo_periodos.append(
                 {
                     "mes_referencia": str(mes_ref),
-                    "total_registros_frequencia": int(len(grp)),
+                    "total_registros_frequencia": len(grp),
                     "taxa_frequencia_media": calcular_taxa_frequencia(grp["status_presenca"].tolist()),
                     "taxa_aderencia_aulas": (
-                        int(round((realizadas_mes * 100.0) / len(aulas_validas_mes)))
+                        round((realizadas_mes * 100.0) / len(aulas_validas_mes))
                         if len(aulas_validas_mes) > 0
                         else None
                     ),
@@ -244,7 +244,7 @@ def run_analytics(processed_dir: str | Path, output_dir: str | Path | None = Non
     summary: dict[str, Any] = {
         "corte_presenca_percentual": CORTE_PRESENCA_PERCENTUAL,
         "taxa_frequencia_media_global": calcular_taxa_frequencia(freq_aula["status_presenca"].tolist()),
-        "percentual_abaixo_75_global": int(round((abaixo_global * 100.0) / len(com_freq))) if com_freq else None,
+        "percentual_abaixo_75_global": round((abaixo_global * 100.0) / len(com_freq)) if com_freq else None,
         "media_ponderada_global": calcular_media_ponderada(tuplas_globais),
         "correlacao_pearson_frequencia_nota": calcular_correlacao_pearson(pearson_x, pearson_y),
         "distribuicao_risco": distribuicao_risco,
