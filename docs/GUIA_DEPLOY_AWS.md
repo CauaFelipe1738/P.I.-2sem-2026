@@ -288,3 +288,18 @@ Assim que executar os passos acima no console AWS Academy:
 1. Atualizar [`docs/frontend-s3.md`](frontend-s3.md) substituindo `INSERIR_URL_DO_SITE` pela URL HTTPS real e anexando prints em `docs/evidencias/` (`#154`).
 2. Atualizar [`README.md`](../README.md) e [`docs/plano-projeto-integrador-ii.md`](plano-projeto-integrador-ii.md) com a URL pública de demonstração (`#182`).
 3. Salvar a saída de `npm run test:smoke:cloud` e mover os cards AWS restantes do Kanban para `Done`.
+
+---
+
+## 9. Registro Verificado da Implantação Real na AWS (`us-east-1` — 29/11/2026)
+
+| Recurso / Evidência | Identificador / Valor Verificado | Estado |
+| --- | --- | --- |
+| **Região / Conta AWS Academy** | `us-east-1` / conta `301771136171` (perfil `academy`, `LabInstanceProfile`) | Ativo |
+| **VPC e Security Groups** | `vpc-0fb243699a94708f5` · EC2 `sg-077d75b5b0e659302` (`80/443` público, `22` `/32`) · RDS `sg-0c0bf7f51ce0ffff1` (`5432` somente EC2 SG) | Aplicado |
+| **Amazon RDS PostgreSQL** | `edulytics-db` (`db.t3.micro`, PostgreSQL `17.11`, `20 GiB gp3`, `PubliclyAccessible=false`, backup 7 dias, snapshot `edulytics-initial-2026`) | `available` · Flyway `V1`–`V4` `t` · `TLSv1.3` |
+| **Amazon EC2 (API + Proxy TLS)** | `i-0fa4892def05b26c3` (`t3.small`, Amazon Linux 2023, IP `54.87.140.243`, systemd `edulytics.service`, logrotate 14d) | `running` · Let's Encrypt válido até `2027-02-27` |
+| **URL Pública HTTPS (SPA + API)** | `https://54-87-140-243.sslip.io` (`/actuator/health = UP`, `/actuator/info = 1.1.0`) | `npm run test:smoke:cloud` **6/6 PASS** |
+| **Amazon S3 (Site Estático)** | `edulytics-frontend-301771136171` (`http://edulytics-frontend-301771136171.s3-website-us-east-1.amazonaws.com`, SSE-S3 AES256) | `HTTP 200` (CloudFront bloqueado por IAM no Academy) |
+| **Observabilidade CloudWatch** | Log Group `/edulytics/ec2/api` (14d) · Métricas `Edulytics/API` (`HealthUp`, `Http5xxLast5m`) · Alarmes `edulytics-api-health-down` e `edulytics-api-http-5xx` | Ativo (cron 5 min) |
+| **Pipeline Ciência de Dados Batch** | Execução contra RDS via TLS (`run-analytics-cloud.sh` -> `cloud-live`) | `ETL 6 válidos / 0 rejeitados`, `Pearson r = 0.9`, 3 PNGs |

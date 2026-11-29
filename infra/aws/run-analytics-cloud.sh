@@ -30,7 +30,7 @@ else
   echo "[1/2] Exportando visao analitica do Amazon RDS (${DB_HOST}/${DB_NAME}) via TLS..."
   PSQL_BASE=(psql -h "${DB_HOST}" -p "${DB_PORT:-5432}" -U "${DB_USERNAME}" -d "${DB_NAME}" -v ON_ERROR_STOP=1)
 
-  "${PSQL_BASE[@]}" -c "\copy (SELECT t.id AS turma_id, c.nome AS curso_nome, t.nome_turma, p.nome_periodo, UPPER(t.turno) AS turno, 'rds_cloud' AS origem FROM turma t JOIN curso c ON c.id = t.curso_id JOIN periodo p ON p.id = t.periodo_id ORDER BY t.id) TO '${TMP_RAW_DIR}/turmas.csv' WITH CSV HEADER"
+  "${PSQL_BASE[@]}" -c "\copy (SELECT t.id AS turma_id, c.nome AS curso_nome, t.nome_turma, p.nome_periodo AS periodo_nome, UPPER(t.turno) AS turno, 'rds_cloud' AS origem FROM turma t JOIN curso c ON c.id = t.curso_id JOIN periodo p ON p.id = t.periodo_id ORDER BY t.id) TO '${TMP_RAW_DIR}/turmas.csv' WITH CSV HEADER"
 
   "${PSQL_BASE[@]}" -c "\copy (SELECT a.id AS aluno_id, m.turma_id, a.nome_completo, a.matricula AS matricula_escolar, TO_CHAR(a.data_ingresso, 'YYYY-MM-DD') AS data_ingresso, UPPER(m.status) AS status_matricula, 'rds_cloud' AS origem FROM aluno a JOIN matricula m ON m.aluno_id = a.id ORDER BY a.id) TO '${TMP_RAW_DIR}/alunos.csv' WITH CSV HEADER"
 
@@ -38,7 +38,7 @@ else
 
   "${PSQL_BASE[@]}" -c "\copy (SELECT f.id AS frequencia_id, f.aula_id, f.aluno_id, UPPER(f.status_presenca) AS status_presenca, COALESCE(f.justificativa, '') AS justificativa, TO_CHAR(au.data_aula, 'YYYY-MM-DD') AS data_registro, 'rds_cloud' AS origem FROM frequencia f JOIN aula au ON au.id = f.aula_id ORDER BY f.id) TO '${TMP_RAW_DIR}/frequencias.csv' WITH CSV HEADER"
 
-  "${PSQL_BASE[@]}" -c "\copy (SELECT av.id AS avaliacao_id, dt.turma_id, p.nome_periodo, d.nome AS disciplina_nome, av.nome_avaliacao, TO_CHAR(av.data_avaliacao, 'YYYY-MM-DD') AS data_avaliacao, av.valor_total, av.peso, 'rds_cloud' AS origem FROM avaliacao av JOIN disciplina_turma dt ON dt.id = av.disciplina_turma_id JOIN disciplina d ON d.id = dt.disciplina_id JOIN periodo p ON p.id = av.periodo_id ORDER BY av.id) TO '${TMP_RAW_DIR}/avaliacoes.csv' WITH CSV HEADER"
+  "${PSQL_BASE[@]}" -c "\copy (SELECT av.id AS avaliacao_id, dt.turma_id, p.nome_periodo AS periodo_nome, d.nome AS disciplina_nome, av.nome_avaliacao, TO_CHAR(av.data_avaliacao, 'YYYY-MM-DD') AS data_avaliacao, av.valor_total, av.peso, 'rds_cloud' AS origem FROM avaliacao av JOIN disciplina_turma dt ON dt.id = av.disciplina_turma_id JOIN disciplina d ON d.id = dt.disciplina_id JOIN periodo p ON p.id = av.periodo_id ORDER BY av.id) TO '${TMP_RAW_DIR}/avaliacoes.csv' WITH CSV HEADER"
 
   "${PSQL_BASE[@]}" -c "\copy (SELECT aa.id AS nota_id, aa.avaliacao_id, aa.aluno_id, aa.nota, TO_CHAR(av.data_avaliacao, 'YYYY-MM-DD') AS data_registro, 'rds_cloud' AS origem FROM aluno_avaliacao aa JOIN avaliacao av ON av.id = aa.avaliacao_id WHERE aa.nota IS NOT NULL ORDER BY aa.id) TO '${TMP_RAW_DIR}/notas.csv' WITH CSV HEADER"
 
