@@ -9,7 +9,7 @@ import aprenderIcon from '../../assets/aprender.png'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import { useAcademic } from '../../contexts/AcademicContext.jsx'
 import { getApiBaseUrl, getApiMode, setRuntimeTransport } from '../../services/apiClient.js'
-import { checkApiHealth } from '../../services/healthService.js'
+import { checkApiHealth, fetchApiInfo } from '../../services/healthService.js'
 
 const NAV_ITEMS = [
   { to: '/professor/cursos', label: 'Cursos', icone: aprenderIcon },
@@ -29,6 +29,7 @@ export default function AppShell({ children, showContextBar = true }) {
     mode: getApiMode(),
     latencyMs: null,
   }))
+  const [apiInfo, setApiInfo] = useState(null)
   const { usuario, logout } = useAuth()
   const {
     cursos,
@@ -69,6 +70,11 @@ export default function AppShell({ children, showContextBar = true }) {
           setHealth({ status: 'DOWN', mode: getApiMode(), latencyMs: null })
         }
       })
+    fetchApiInfo({ signal: controller.signal })
+      .then((info) => {
+        if (!controller.signal.aborted) setApiInfo(info)
+      })
+      .catch(() => {})
     return () => controller.abort()
   }, [])
 
@@ -316,6 +322,14 @@ export default function AppShell({ children, showContextBar = true }) {
       )}
 
       <div className="app-content mx-auto max-w-[1500px]">{children}</div>
+
+      <footer className="mx-auto mt-6 flex max-w-[1500px] flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 text-[11px] text-slate-500">
+        <span>EDULYTICS · Sistema de Monitoramento Acadêmico</span>
+        <span>
+          Frontend v1.1.0
+          {apiInfo?.app?.version ? ` · API v${apiInfo.app.version}` : apiInfo?.build?.version ? ` · API v${apiInfo.build.version}` : ''}
+        </span>
+      </footer>
     </main>
   )
 }

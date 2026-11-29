@@ -9,7 +9,7 @@ import MetricCard from '../components/ui/MetricCard.jsx'
 import { EmptyState, ErrorBanner, LoadingState, StatusBadge } from '../components/ui/StateViews.jsx'
 
 export default function DesempenhoPage() {
-  const { cursoId, turmaId, disciplinaTurmaId, periodoId } = useAcademic()
+  const { cursoId, turmaId, disciplinaTurmaId, periodoId, periodos, setPeriodoId } = useAcademic()
   const [alunoId, setAlunoId] = useState('')
   const [mesPeriodo, setMesPeriodo] = useState('')
 
@@ -47,6 +47,31 @@ export default function DesempenhoPage() {
   const analytics = analyticsQuery.data
   const totalComentarios = Math.max(1, ind?.totalComentarios || 0)
 
+  function exportarAlertasCsv() {
+    const lista = analytics?.alunosEmRisco || []
+    if (!lista.length) return
+    const escapeCsv = (val) => `"${String(val ?? '').replaceAll('"', '""')}"`
+    const header = 'Aluno,Turma,Frequencia(%),Media,NivelRisco,Score,Fatores'
+    const rows = lista.map((item) =>
+      [
+        escapeCsv(item.alunoNome),
+        escapeCsv(item.turmaNome),
+        item.taxaFrequencia ?? '',
+        item.mediaPonderada ?? '',
+        item.nivelRisco,
+        item.riskScore,
+        escapeCsv((item.fatores || []).join(' | ')),
+      ].join(','),
+    )
+    const blob = new Blob([`\uFEFF${[header, ...rows].join('\n')}`], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `alertas_risco_edulytics_${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <div className="space-y-5">
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -72,7 +97,22 @@ export default function DesempenhoPage() {
         />
       </section>
 
-      <section className="grid gap-3 rounded-xl border border-[#d9e1eb] bg-white p-4 shadow-xs sm:grid-cols-2">
+      <section className="grid gap-3 rounded-xl border border-[#d9e1eb] bg-white p-4 shadow-xs sm:grid-cols-3">
+        <label className="text-xs font-semibold text-slate-600">
+          Período letivo
+          <select
+            aria-label="Período letivo"
+            value={periodoId || ''}
+            onChange={(e) => setPeriodoId(e.target.value ? Number(e.target.value) : null)}
+            className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm font-normal"
+          >
+            <option value="">Todos os períodos</option>
+            {periodos.map((p) => (
+              <option key={p.id} value={p.id}>{p.nomePeriodo}</option>
+            ))}
+          </select>
+        </label>
+
         <label className="text-xs font-semibold text-slate-600">
           Filtrar aluno
           <select
@@ -234,9 +274,12 @@ export default function DesempenhoPage() {
                           {t.totalAlunos} aluno(s) · Média {formatarNota(t.mediaNotasPonderada)}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                         <span>Frequência média: {formatarPercentual(t.taxaFrequenciaMedia)}</span>
                         <span>Abaixo de 75%: {formatarPercentual(t.percentualAbaixo75)}</span>
+                        {t.taxaAderenciaAulas !== null && t.taxaAderenciaAulas !== undefined && (
+                          <span>Aderência de aulas: {formatarPercentual(t.taxaAderenciaAulas)}</span>
+                        )}
                       </div>
                       <div
                         role="progressbar"
@@ -258,9 +301,20 @@ export default function DesempenhoPage() {
             </div>
 
             <div className="space-y-2.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Priorização de acompanhamento (Score 0–100)
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Priorização de acompanhamento (Score 0–100)
+                </h3>
+                {analytics.alunosEmRisco?.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={exportarAlertasCsv}
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Exportar alertas CSV
+                  </button>
+                )}
+              </div>
               {analytics.alunosEmRisco?.length === 0 ? (
                 <EmptyState title="Nenhum estudante avaliado para risco" />
               ) : (
