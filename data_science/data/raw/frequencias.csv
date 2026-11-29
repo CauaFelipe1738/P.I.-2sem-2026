@@ -27,3 +27,4 @@ frequencia_id,aula_id,aluno_id,status_presenca,justificativa,data_registro,orige
 26,2,2,DESCONHECIDO,Status inválido para ETL,2026-05-11,planilha_docente
 27,3,999,PRESENTE,Aluno inexistente para ETL,2026-05-18,planilha_docente
 28,4,3,PRESENTE,Data inválida para ETL,2026-99-99,planilha_docente
+29,4,6,FALTA_JUSTIFICADA,,2026-05-26,planilha_docente

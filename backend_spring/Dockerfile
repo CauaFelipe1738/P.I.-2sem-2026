@@ -2,7 +2,7 @@ FROM gradle:8.13-jdk17-alpine AS build
 
 WORKDIR /app
 COPY . .
-RUN gradle bootJar --no-daemon && cp build/libs/*-SNAPSHOT.jar /app/app.jar
+RUN gradle bootJar --no-daemon && JAR=$(ls build/libs/backend_spring-*.jar | grep -v -- '-plain\.jar$' | head -n 1) && cp "$JAR" /app/app.jar
 
 FROM eclipse-temurin:17-jre-alpine
 

@@ -38,3 +38,18 @@ export async function checkApiHealth({ signal } = {}) {
     }
   }
 }
+
+/**
+ * Consulta metadados de versão em /actuator/info sem falhar se indisponível.
+ */
+export async function fetchApiInfo({ signal } = {}) {
+  if (getApiMode() === 'mock') {
+    return { app: { name: 'EDULYTICS Mock API', version: '1.1.0' } }
+  }
+  try {
+    return await requestRoot('/actuator/info', { signal, timeoutMs: 3000 })
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err
+    return null
+  }
+}

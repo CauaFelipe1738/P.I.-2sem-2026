@@ -12,6 +12,10 @@ export function updateAvaliacao(id, body) {
   return request(`/avaliacoes/${id}`, { method: 'PUT', body })
 }
 
+export function deleteAvaliacao(id) {
+  return request(`/avaliacoes/${id}`, { method: 'DELETE' })
+}
+
 export function corrigirAvaliacao(id) {
   return request(`/avaliacoes/${id}/corrigir`, { method: 'PATCH' })
 }

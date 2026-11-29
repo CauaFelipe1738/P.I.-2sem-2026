@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +14,33 @@ import pandas as pd
 
 VALID_STATUS_PRESENCA = {"PRESENTE", "AUSENTE", "FALTA_JUSTIFICADA", "ATRASO"}
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+REQUIRED_COLUMNS: dict[str, set[str]] = {
+    "turmas.csv": {"turma_id", "curso_nome", "nome_turma", "periodo_nome", "turno", "origem"},
+    "alunos.csv": {"aluno_id", "turma_id", "nome_completo", "matricula_escolar", "data_ingresso", "status_matricula", "origem"},
+    "aulas.csv": {"aula_id", "turma_id", "disciplina_nome", "data_aula", "horario_inicio", "horario_fim", "status", "origem"},
+    "frequencias.csv": {"frequencia_id", "aula_id", "aluno_id", "status_presenca", "justificativa", "data_registro", "origem"},
+    "avaliacoes.csv": {"avaliacao_id", "turma_id", "periodo_nome", "disciplina_nome", "nome_avaliacao", "data_avaliacao", "valor_total", "peso", "origem"},
+    "notas.csv": {"nota_id", "avaliacao_id", "aluno_id", "nota", "data_registro", "origem"},
+    "comentarios.csv": {"comentario_id", "aluno_id", "turma_id", "tipo", "classificacao", "visivel_aluno", "data_comentario", "origem"},
+}
+
+
+def validate_csv_schemas(raw_dir: str | Path) -> dict[str, list[str]]:
+    """Valida existência, encoding UTF-8 e colunas obrigatórias de todos os CSVs de entrada."""
+    raw_path = Path(raw_dir)
+    schema_summary: dict[str, list[str]] = {}
+    for filename, expected_cols in REQUIRED_COLUMNS.items():
+        file_path = raw_path / filename
+        if not file_path.exists():
+            raise FileNotFoundError(f"Arquivo CSV obrigatório ausente: {file_path}")
+        df_head = pd.read_csv(file_path, nrows=0, encoding="utf-8")
+        present_cols = {str(col).strip() for col in df_head.columns}
+        missing = sorted(expected_cols - present_cols)
+        if missing:
+            raise ValueError(f"Colunas obrigatórias ausentes em {filename}: {', '.join(missing)}")
+        schema_summary[filename] = [str(col).strip() for col in df_head.columns]
+    return schema_summary
 
 
 def _parse_iso_date(value: Any) -> bool:
@@ -50,8 +79,11 @@ def _clean_frequencias(
             reasons.append("FK_ALUNO_INEXISTENTE")
 
         status = str(rec.get("status_presenca", "")).strip().upper()
+        justificativa = "" if pd.isna(rec.get("justificativa")) else str(rec.get("justificativa")).strip()
         if status not in VALID_STATUS_PRESENCA:
             reasons.append("STATUS_PRESENCA_INVALIDO")
+        elif status == "FALTA_JUSTIFICADA" and not justificativa:
+            reasons.append("FALTA_JUSTIFICADA_SEM_JUSTIFICATIVA")
 
         if not _parse_iso_date(rec.get("data_registro", "")):
             reasons.append("DATA_REGISTRO_INVALIDA")
@@ -69,7 +101,7 @@ def _clean_frequencias(
         rec["aula_id"] = aula_id
         rec["aluno_id"] = aluno_id
         rec["status_presenca"] = status
-        rec["justificativa"] = "" if pd.isna(rec.get("justificativa")) else str(rec.get("justificativa"))
+        rec["justificativa"] = justificativa
         valid_rows.append(rec)
 
     return pd.DataFrame(valid_rows, columns=df_raw.columns), rejected
@@ -137,12 +169,15 @@ def run_etl(
     output_dir: str | Path,
 ) -> dict[str, Any]:
     """Executa carregamento, validação referencial/domínio, deduplicação e geração de relatório ETL."""
+    started_at = time.perf_counter()
     raw_path = Path(raw_dir)
     proc_path = Path(processed_dir)
     rej_path = Path(rejected_dir)
     out_path = Path(output_dir)
     for directory in (proc_path, rej_path, out_path):
         directory.mkdir(parents=True, exist_ok=True)
+
+    schema_summary = validate_csv_schemas(raw_path)
 
     turmas = pd.read_csv(raw_path / "turmas.csv")
     alunos = pd.read_csv(raw_path / "alunos.csv")
@@ -193,22 +228,45 @@ def run_etl(
     motivos = Counter(item["motivo_rejeicao"] for item in rejeitados)
     report = {
         "frequencias": {
-            "lidos": int(len(frequencias_raw)),
-            "validos": int(len(frequencias_clean)),
-            "rejeitados": int(len(rej_freq)),
+            "lidos": len(frequencias_raw),
+            "validos": len(frequencias_clean),
+            "rejeitados": len(rej_freq),
         },
         "notas": {
-            "lidos": int(len(notas_raw)),
-            "validos": int(len(notas_clean)),
-            "rejeitados": int(len(rej_notas)),
+            "lidos": len(notas_raw),
+            "validos": len(notas_clean),
+            "rejeitados": len(rej_notas),
         },
-        "total_lidos": int(len(frequencias_raw) + len(notas_raw)),
-        "total_validos": int(len(frequencias_clean) + len(notas_clean)),
-        "total_rejeitados": int(len(rejeitados)),
+        "total_lidos": len(frequencias_raw) + len(notas_raw),
+        "total_validos": len(frequencias_clean) + len(notas_clean),
+        "total_rejeitados": len(rejeitados),
         "motivos": dict(motivos),
     }
     (out_path / "etl_report.json").write_text(
         json.dumps(report, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    duration_ms = round((time.perf_counter() - started_at) * 1000.0, 2)
+    execution_log = {
+        "executed_at_utc": datetime.now(UTC).isoformat(),
+        "duration_ms": duration_ms,
+        "raw_dir": str(raw_path),
+        "schema_valid": True,
+        "arquivos_validados": sorted(schema_summary.keys()),
+        "totais_por_tabela": {
+            "turmas": len(turmas),
+            "alunos": len(alunos),
+            "aulas": len(aulas),
+            "frequencias_validas": len(frequencias_clean),
+            "avaliacoes": len(avaliacoes),
+            "notas_validas": len(notas_clean),
+            "comentarios_validos": len(comentarios_clean),
+        },
+        "total_rejeitados": report["total_rejeitados"],
+        "rejeicoes_por_motivo": dict(motivos),
+    }
+    (out_path / "etl_execution_log.json").write_text(
+        json.dumps(execution_log, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
     return report

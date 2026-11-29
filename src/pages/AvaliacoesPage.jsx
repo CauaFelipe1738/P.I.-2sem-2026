@@ -156,6 +156,23 @@ export default function AvaliacoesPage() {
     }
   }
 
+  async function excluirAvaliacao(av) {
+    if (typeof window !== 'undefined' && !window.confirm(`Deseja excluir a avaliação "${av.nomeAvaliacao}" e suas notas?`)) {
+      return
+    }
+    setErro(null)
+    setMensagem('')
+    try {
+      await avaliacoesService.deleteAvaliacao(av.id)
+      if (editingAvaliacaoId === av.id) cancelarEdicaoAvaliacao()
+      if (avaliacaoId === av.id) setAvaliacaoId(null)
+      setMensagem('Avaliação excluída com sucesso.')
+      await avaliacoesQuery.refetch()
+    } catch (error) {
+      setErro(error)
+    }
+  }
+
   async function salvarNotaAluno(alunoId) {
     if (!avSelecionada) return
     setErro(null)
@@ -338,6 +355,13 @@ export default function AvaliacoesPage() {
                         className="font-semibold text-slate-600 hover:underline"
                       >
                         Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => excluirAvaliacao(av)}
+                        className="font-semibold text-rose-700 hover:underline"
+                      >
+                        Excluir
                       </button>
                       {av.status !== 'CORRIGIDA' && av.status !== 'CANCELADA' && (
                         <button

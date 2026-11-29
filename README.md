@@ -159,19 +159,39 @@ erDiagram
 
 ## 7. Documentação Complementar e Entregáveis
 
-- **Relatório Acadêmico (Mini TCC ABNT)**: [`docs/MiniTCC_frontend2026.pdf`](./docs/MiniTCC_frontend2026.pdf)
+- **Plano Oficial PI II (Fonte Editável + PDF)**: [`docs/plano-projeto-integrador-ii.md`](./docs/plano-projeto-integrador-ii.md) · [`docs/plano-projeto-integrador-ii.pdf`](./docs/plano-projeto-integrador-ii.pdf)
+- **Registros de Decisões Arquiteturais (ADRs)**: [`docs/decisoes/`](./docs/decisoes/README.md)
+- **Normalização 3FN, Views e Consultas SQL**: [`docs/BANCO_3FN_E_CONSULTAS.md`](./docs/BANCO_3FN_E_CONSULTAS.md)
+- **Arquitetura de Rede, Protocolos e Escalabilidade**: [`docs/REDES_ARQUITETURA.md`](./docs/REDES_ARQUITETURA.md)
+- **Roteiro de Demonstração, Aceite e Retrospectiva**: [`docs/ROTEIRO_DEMONSTRACAO_E_RETROSPECTIVA.md`](./docs/ROTEIRO_DEMONSTRACAO_E_RETROSPECTIVA.md)
+- **Amostras CSV Sintéticas (Prontas para Teste)**: [`data/sample/`](./data/sample/README.md)
 - **Dicionário de Dados & Governança LGPD**: [`docs/DICIONARIO_DADOS_LGPD.md`](./docs/DICIONARIO_DADOS_LGPD.md)
 - **Módulo de Ciência de Dados (ETL, Analytics & Gráficos)**: [`data_science/README.md`](./data_science/README.md)
 - **Documentação Técnica do Frontend e Integrações**: [`DOCUMENTACAO_TECNICA.md`](./DOCUMENTACAO_TECNICA.md)
-- **Integração HTTP, Testes e Esteira DevOps/CI**: [`docs/DEVOPS_INTEGRACAO.md`](./docs/DEVOPS_INTEGRACAO.md)
+- **Integração HTTP, Testes, Logs e Rollback DevOps/CI**: [`docs/DEVOPS_INTEGRACAO.md`](./docs/DEVOPS_INTEGRACAO.md)
 - **Planejamento Arquitetural Completo (Banco, Backend, Frontend)**: [`docs/plano/`](./docs/plano/00-visao-geral.md)
+- **Relatório Acadêmico (Mini TCC ABNT)**: [`docs/MiniTCC_frontend2026.pdf`](./docs/MiniTCC_frontend2026.pdf)
 - **Deploy Estático em Nuvem (Amazon S3)**: [`docs/frontend-s3.md`](./docs/frontend-s3.md)
 
 ---
 
-## 8. Status da Entrega v1 e Próximas Etapas
+## 8. Mapa Rastreável de Evidências (Projeto Integrador II)
 
-- **Ciência de Dados, Frontend, Backend Spring Boot (`/api/v1`) e Integração**: módulo Python (`data_science/`) de ETL, validação/deduplicação e score de risco acadêmico, Dicionário de Dados LGPD (`docs/DICIONARIO_DADOS_LGPD.md`) e todos os módulos da v1 estão implementados e validados pelas **4 esteiras CI/CD** no GitHub Actions (`ci.yml`, `backend-ci.yml`, `fullstack-e2e.yml`, `data-science-ci.yml`).
+| Dimensão | O que é comprovado | Onde verificar no repositório |
+| --- | --- | --- |
+| **Problema e valor** | Escopo v1, usuários, perguntas e critérios de aceite | [`docs/plano-projeto-integrador-ii.md`](./docs/plano-projeto-integrador-ii.md), [`docs/plano/00-visao-geral.md`](./docs/plano/00-visao-geral.md), [`docs/decisoes/ADR-004`](./docs/decisoes/ADR-004-escopo-v1-e-extensao-opcional.md) |
+| **Qualidade dos dados** | Datasets com `origem`, validação/limpeza, rejeições, Pearson, risco | [`data/sample/`](./data/sample/README.md), [`data_science/src/edulytics_ds/etl.py`](./data_science/src/edulytics_ds/etl.py), [`analytics.py`](./data_science/src/edulytics_ds/analytics.py) |
+| **Banco e 3FN** | Migrações Flyway `V1`–`V4`, constraints LGPD, views, funções e backup | [`V1..V4`](./backend_spring/src/main/resources/db/migration/V4__constraints_e_views_academicas.sql), [`docs/BANCO_3FN_E_CONSULTAS.md`](./docs/BANCO_3FN_E_CONSULTAS.md), [`infra/database/`](./infra/database/04_funcoes_e_procedures_postgres.sql) |
+| **Código e testes** | Lint, Ruff, Jest/Node tests, MockMvc, Full-Stack E2E e Pytest | [`tests/`](./tests/realBackendE2E.test.js), [`ApiIntegrationTest.java`](./backend_spring/src/test/java/com/edulytics/backend_spring/integration/ApiIntegrationTest.java), [`test_pipeline.py`](./data_science/tests/test_pipeline.py) |
+| **Entrega e nuvem** | Dockerfiles, compose, S3, topologia AWS, artefatos SHA e versão `1.1.0` | [`.github/workflows/`](./.github/workflows/ci.yml), [`docs/frontend-s3.md`](./docs/frontend-s3.md), [`docs/REDES_ARQUITETURA.md`](./docs/REDES_ARQUITETURA.md) |
+| **Segurança** | JWT stateless, RBAC, `SAUDE` LGPD em 3 camadas, zero segredos | [`SecurityConfig.java`](./backend_spring/src/main/java/com/edulytics/backend_spring/security/SecurityConfig.java), [`tests/devops.test.js`](./tests/devops.test.js), [`ADR-003`](./docs/decisoes/ADR-003-seguranca-jwt-e-lgpd.md) |
+| **Observabilidade** | Logs HTTP SLF4J, `/actuator/health`, `/actuator/info`, métricas e rollback | [`RequestLoggingFilter.java`](./backend_spring/src/main/java/com/edulytics/backend_spring/common/config/RequestLoggingFilter.java), [`docs/DEVOPS_INTEGRACAO.md`](./docs/DEVOPS_INTEGRACAO.md), [`docs/ROTEIRO_DEMONSTRACAO_E_RETROSPECTIVA.md`](./docs/ROTEIRO_DEMONSTRACAO_E_RETROSPECTIVA.md) |
+
+---
+
+## 9. Status da Entrega v1 e Próxima Etapa (AWS)
+
+- **Banco de Dados, Backend (`1.1.0`), Frontend (`1.1.0`), Ciência de Dados, DevOps CI/CD e Documentação**: consolidados, integrados e validados pelas **4 esteiras CI/CD** no GitHub Actions (`ci.yml`, `backend-ci.yml`, `fullstack-e2e.yml`, `data-science-ci.yml`).
 - **Próximas etapas planejadas**:
-  1. Provisionamento manual na **AWS** (S3/CloudFront HTTPS + EC2 + Amazon RDS PostgreSQL 17 com migrações Flyway).
+  1. Provisionamento manual completo na **AWS** (CloudFront HTTPS + S3 + EC2 Nginx TLS + Amazon RDS PostgreSQL 17 com runbook de inicialização/desligamento e evidências finais de URL).
   2. Envio de e-mail SMTP/SES para recuperação de senha institucional.

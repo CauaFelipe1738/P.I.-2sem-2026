@@ -30,6 +30,10 @@ export default function FrequenciaPage() {
   const [salvandoAula, setSalvandoAula] = useState(false)
   const [salvandoChamada, setSalvandoChamada] = useState(false)
   const [salvandoIndividualId, setSalvandoIndividualId] = useState(null)
+  const [csvTexto, setCsvTexto] = useState('aula_id,aluno_id,status_presenca,justificativa,observacao\n')
+  const [csvOrigem, setCsvOrigem] = useState('importacao-manual.csv')
+  const [importandoCsv, setImportandoCsv] = useState(false)
+  const [resultadoCsv, setResultadoCsv] = useState(null)
   const [mensagem, setMensagem] = useState('')
   const [erroForm, setErroForm] = useState(null)
 
@@ -140,6 +144,16 @@ export default function FrequenciaPage() {
   async function salvarIndividual(alunoId) {
     const row = rascunhoChamada[alunoId]
     if (!row?.id) return
+    if (
+      row.statusPresenca === STATUS_PRESENCA.FALTA_JUSTIFICADA &&
+      !String(row.justificativa || '').trim()
+    ) {
+      setErroForm({
+        title: 'Justificativa obrigatória',
+        detail: 'Para registrar Falta justificada é obrigatório preencher a justificativa.',
+      })
+      return
+    }
     setErroForm(null)
     setMensagem('')
     setSalvandoIndividualId(alunoId)
@@ -156,6 +170,48 @@ export default function FrequenciaPage() {
       setErroForm(error)
     } finally {
       setSalvandoIndividualId(null)
+    }
+  }
+
+  async function excluirAulaSelecionada(aula) {
+    if (typeof window !== 'undefined' && !window.confirm(`Deseja excluir a aula de ${aula.dataAula}?`)) {
+      return
+    }
+    setErroForm(null)
+    setMensagem('')
+    try {
+      await aulasService.deleteAula(aula.id)
+      if (editingAulaId === aula.id) cancelarEdicaoAula()
+      if (aulaSelecionadaId === aula.id) setAulaSelecionadaId(null)
+      setMensagem('Aula e frequências vinculadas excluídas com sucesso.')
+      await aulasQuery.refetch()
+    } catch (error) {
+      setErroForm(error)
+    }
+  }
+
+  async function carregarArquivoCsv(event) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setCsvOrigem(file.name)
+    const content = await file.text()
+    setCsvTexto(content)
+  }
+
+  async function importarCsv(event) {
+    event.preventDefault()
+    setErroForm(null)
+    setMensagem('')
+    setImportandoCsv(true)
+    try {
+      const res = await aulasService.importarFrequenciasCsv(csvTexto, csvOrigem)
+      setResultadoCsv(res)
+      setMensagem(`Importação concluída: ${res.aceitos} aceito(s), ${res.rejeitados} rejeitado(s).`)
+      frequenciasQuery.refetch()
+    } catch (error) {
+      setErroForm(error)
+    } finally {
+      setImportandoCsv(false)
     }
   }
 
@@ -213,6 +269,19 @@ export default function FrequenciaPage() {
 
     if (!itens.length) {
       setErroForm({ title: 'Seleção obrigatória', detail: 'Selecione ao menos um aluno para salvar a chamada.' })
+      return
+    }
+
+    const faltaSemJustificativa = itens.find(
+      (item) =>
+        item.statusPresenca === STATUS_PRESENCA.FALTA_JUSTIFICADA &&
+        !String(item.justificativa || '').trim(),
+    )
+    if (faltaSemJustificativa) {
+      setErroForm({
+        title: 'Justificativa obrigatória',
+        detail: 'Para registrar Falta justificada é obrigatório preencher a justificativa de todos os alunos selecionados.',
+      })
       return
     }
 
@@ -307,10 +376,20 @@ export default function FrequenciaPage() {
 
                       <div className="mt-2 grid gap-2 sm:grid-cols-2">
                         <input
+                          required={row.statusPresenca === STATUS_PRESENCA.FALTA_JUSTIFICADA}
+                          aria-label={`Justificativa de ${aluno.nomeCompleto}`}
                           value={row.justificativa}
                           onChange={(e) => atualizarAluno(aluno.alunoId, { justificativa: e.target.value })}
-                          placeholder="Justificativa (se aplicável)"
-                          className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                          placeholder={
+                            row.statusPresenca === STATUS_PRESENCA.FALTA_JUSTIFICADA
+                              ? 'Justificativa obrigatória *'
+                              : 'Justificativa (se aplicável)'
+                          }
+                          className={`h-9 rounded-lg border bg-white px-2.5 text-xs ${
+                            row.statusPresenca === STATUS_PRESENCA.FALTA_JUSTIFICADA && !String(row.justificativa || '').trim()
+                              ? 'border-amber-500 ring-1 ring-amber-300'
+                              : 'border-slate-300'
+                          }`}
                         />
                         <input
                           value={row.observacao}
@@ -410,12 +489,25 @@ export default function FrequenciaPage() {
               <label className="text-xs font-semibold sm:col-span-2">
                 Conteúdo ministrado
                 <input
-                  required
+                  required={novaAula.status === 'REALIZADA'}
                   value={novaAula.conteudo}
                   onChange={(e) => setNovaAula({ ...novaAula, conteudo: e.target.value })}
                   placeholder="Ex.: Joins e subconsultas SQL"
                   className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2.5 text-xs font-normal"
                 />
+              </label>
+              <label className="text-xs font-semibold sm:col-span-2">
+                Status da aula
+                <select
+                  aria-label="Status da aula"
+                  value={novaAula.status}
+                  onChange={(e) => setNovaAula({ ...novaAula, status: e.target.value })}
+                  className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-normal"
+                >
+                  <option value="PLANEJADA">Planejada</option>
+                  <option value="REALIZADA">Realizada</option>
+                  <option value="CANCELADA">Cancelada</option>
+                </select>
               </label>
             </div>
             <button
@@ -469,6 +561,13 @@ export default function FrequenciaPage() {
                       >
                         Editar
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => excluirAulaSelecionada(aula)}
+                        className="font-semibold text-rose-700 hover:underline"
+                      >
+                        Excluir
+                      </button>
                       {aula.status === 'PLANEJADA' && (
                         <>
                           <button
@@ -498,6 +597,50 @@ export default function FrequenciaPage() {
               </div>
             )}
           </section>
+
+          <form onSubmit={importarCsv} className="space-y-2.5 rounded-xl border border-[#d9e1eb] bg-white p-4 shadow-xs">
+            <h3 className="text-sm font-bold text-[#10213a]">Importar frequências via CSV</h3>
+            <p className="text-[11px] text-slate-500">
+              Colunas esperadas: <code>aula_id,aluno_id,status_presenca,justificativa,observacao</code>.
+            </p>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              aria-label="Selecionar arquivo CSV de frequências"
+              onChange={carregarArquivoCsv}
+              className="block w-full text-xs text-slate-600 file:mr-2 file:rounded file:border file:border-slate-300 file:bg-slate-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold"
+            />
+            <textarea
+              rows={3}
+              aria-label="Conteúdo CSV de frequências"
+              value={csvTexto}
+              onChange={(e) => setCsvTexto(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 p-2 font-mono text-[11px]"
+            />
+            <button
+              type="submit"
+              disabled={importandoCsv || !csvTexto.trim()}
+              className="w-full rounded-lg border border-[#2875df] px-3 py-1.5 text-xs font-semibold text-[#1767d2] hover:bg-blue-50 disabled:opacity-50"
+            >
+              {importandoCsv ? 'Importando CSV...' : 'Processar importação CSV'}
+            </button>
+            {resultadoCsv && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[11px]">
+                <p className="font-semibold text-slate-700">
+                  Total: {resultadoCsv.totalLinhas} · Aceitos: {resultadoCsv.aceitos} · Rejeitados: {resultadoCsv.rejeitados}
+                </p>
+                {resultadoCsv.erros?.length > 0 && (
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-rose-700">
+                    {resultadoCsv.erros.map((err, idx) => (
+                      <li key={idx}>
+                        Linha {err.linha}: {err.motivo}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </form>
         </aside>
       </div>
 

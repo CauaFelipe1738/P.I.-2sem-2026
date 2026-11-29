@@ -54,3 +54,39 @@ docker compose up --build
 - **Banco (`db`)**: PostgreSQL 17 Alpine com healthcheck `pg_isready`.
 - **Backend (`backend`)**: Spring Boot na porta `8080` configurado exclusivamente por variáveis de ambiente e healthcheck em `/actuator/health`.
 - **Frontend (`frontend`)**: Nginx servido na porta `3000` com fallback SPA (`try_files`) e proxy reverso `/api/` → `http://backend:8080` ([`infra/nginx.conf`](../infra/nginx.conf)).
+
+---
+
+## 5. Rastreabilidade de Versão, Diagnóstico por Logs e Procedimento de Rollback
+
+### 5.1 Versão Identificável em Execução
+- O frontend expõe `Frontend v1.1.0` no rodapé do [`AppShell.jsx`](../src/components/layout/AppShell.jsx) e o backend expõe metadados `app.name`, `app.version` e `build.version` em `GET /actuator/info` (habilitado via `buildInfo()` em [`build.gradle`](../backend_spring/build.gradle)).
+- Os pipelines publicam artefatos versionados com o SHA do commit (`edulytics-frontend-dist-<sha>`, `edulytics-backend-jar-<sha>` e `edulytics-data-science-output-<sha>`).
+
+### 5.2 Como Investigar Falhas via Logs e Métricas
+1. **Logs estruturados da API (`RequestLoggingFilter`)**: cada requisição registra método HTTP, URI, código de status e latência em ms:
+   ```text
+   INFO RequestLoggingFilter - HTTP POST /api/v1/aulas/1/frequencias -> status=422 duration=9ms user=ana@exemplo.com
+   ```
+   - `401` / `403`: verificar cabeçalho `Authorization: Bearer`, expiração do JWT e `CORS_ALLOWED_ORIGINS`.
+   - `422` (RFC 7807 `ProblemDetail`): consultar campo `detail` da resposta (ex.: justificativa obrigatória para `FALTA_JUSTIFICADA`, nota fora de faixa `[0, valorTotal]` ou `prazo < dataInicio`).
+   - `500` ou `/actuator/health` = `DOWN`: inspecionar logs do container (`docker compose logs --tail=120 backend db`), conectividade JDBC/RDS e tabela `flyway_schema_history`.
+2. **Métricas em execução**: consultar `GET /actuator/metrics/http.server.requests` (perfil `PROFESSOR`) para latência e volume de erros 4xx/5xx.
+3. **Auditoria LGPD**: consultar `GET /api/v1/auditoria` para rastrear criações, atualizações, exclusões (`DELETE`) e importações CSV.
+4. **Logs do ETL Python**: inspecionar `etl_execution_log.json`, `etl_report.json` e `rejected/rejeitados.csv` gerados pelo módulo [`data_science`](../data_science/README.md).
+
+### 5.3 Recuperação do Serviço e Rollback
+1. **Rollback de aplicação (Docker / EC2)**:
+   - Identificar a última tag/commit estável no GitHub (`git tag` ou workflow verde anterior em `.github/workflows/`).
+   - Parar o container atual e subir a versão/imagem anterior:
+     ```bash
+     git checkout <tag-ou-commit-estavel>
+     docker compose up -d --build backend frontend
+     curl -fsS http://127.0.0.1:8080/actuator/health
+     ```
+2. **Rollback de banco de dados**:
+   - Caso uma migração ou carga apresente regressão crítica, restaurar o snapshot/dump pré-deploy usando [`infra/database/backup_restore.sh`](../infra/database/backup_restore.sh):
+     ```bash
+     DB_HOST=localhost DB_NAME=monitoramento_academico DB_USERNAME=edulytics PGPASSWORD=... ./infra/database/backup_restore.sh restore backups/pre_deploy.dump
+     ```
+

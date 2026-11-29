@@ -36,3 +36,12 @@ jobs:
 
       - name: Run unit, integration tests and package JAR
         run: ./gradlew check bootJar --no-daemon
+
+      - name: Upload backend bootJar artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: edulytics-backend-jar-${{ github.sha }}
+          path: |
+            backend_spring/build/libs/backend_spring-*.jar
+            !backend_spring/build/libs/*-plain.jar
+          retention-days: 3
