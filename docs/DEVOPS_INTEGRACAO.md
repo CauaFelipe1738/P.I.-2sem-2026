@@ -52,5 +52,10 @@ docker compose up --build
 ```
 
 - **Banco (`db`)**: PostgreSQL 17 Alpine com healthcheck `pg_isready`.
+- **pgAdmin (`pgadmin`)**: interface local em `http://localhost:5050`; credenciais configuráveis por `PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD` e `PGADMIN_PORT` no `.env`. `PGADMIN_DEFAULT_PASSWORD` é obrigatório e não tem senha padrão. No pgAdmin, cadastre o servidor com host `db`, porta `5432` e as credenciais do banco (`DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`).
 - **Backend (`backend`)**: Spring Boot na porta `8080` configurado exclusivamente por variáveis de ambiente e healthcheck em `/actuator/health`.
 - **Frontend (`frontend`)**: Nginx servido na porta `3000` com fallback SPA (`try_files`) e proxy reverso `/api/` → `http://backend:8080` ([`infra/nginx.conf`](../infra/nginx.conf)).
+
+Para hospedagem em nuvem, configure `PGADMIN_BIND_ADDRESS=0.0.0.0` e faça o proxy/ingress HTTPS encaminhar para a porta configurada em `PGADMIN_PORT`. Restrinja o acesso de rede à porta publicada para que apenas o proxy/ingress possa alcançá-la; não exponha diretamente a interface HTTP do pgAdmin à internet. Configure credenciais fortes e únicas no ambiente de hospedagem, nunca no repositório.
+
+O pgAdmin permite administrar o banco diretamente, contornando validações e regras de negócio da API. Seus dados de configuração são persistidos no volume `pgadmin_data`.

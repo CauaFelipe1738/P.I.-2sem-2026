@@ -122,11 +122,12 @@ erDiagram
    npm install
    ```
 
-2. **Configure o ambiente** (opcional — sem `.env`, o frontend inicia automaticamente no modo `Mock /api/v1` compatível com o seed do PostgreSQL):
+2. **Configure o ambiente** (necessário para executar o Docker Compose; sem `.env`, o frontend inicia automaticamente no modo `Mock /api/v1` compatível com o seed do PostgreSQL):
    ```bash
    cp .env.example .env
    ```
    Ajuste `VITE_API_URL` (ex.: `https://api.seu-dominio.com` ou `http://localhost:8080`) e `VITE_API_MODE=http`.
+   Antes de subir a stack Docker, defina `PGADMIN_DEFAULT_PASSWORD` no `.env` com uma senha forte e única.
 
    > **Credenciais de demonstração no modo Mock `/api/v1`** (espelhando o seed de `monitoramento_academico.sql`):
    > - **Professor**: `ana@exemplo.com` / `123456` (ou `bruno@exemplo.com` / `123456`)
@@ -150,10 +151,11 @@ erDiagram
    npm run build
    ```
 
-6. **Ou execute toda a stack via Docker Compose (PostgreSQL + Backend + Frontend Nginx)**:
+6. **Ou execute toda a stack via Docker Compose (PostgreSQL + pgAdmin + Backend + Frontend Nginx)**:
    ```bash
    docker compose up --build
    ```
+   Localmente, o pgAdmin fica disponível em `http://localhost:5050`. Use `PGADMIN_DEFAULT_EMAIL` e `PGADMIN_DEFAULT_PASSWORD` do `.env` para entrar. Na primeira vez, adicione um servidor PostgreSQL com host `db`, porta `5432` e as credenciais `DB_NAME`, `DB_USERNAME` e `DB_PASSWORD` do `.env`. Para nuvem, defina `PGADMIN_BIND_ADDRESS=0.0.0.0` somente se a porta estiver protegida por um proxy/ingress HTTPS e regras de rede que impeçam acesso direto à porta HTTP do pgAdmin. O pgAdmin é uma ferramenta de administração: alterações feitas diretamente no banco não passam pelas validações ou regras da API.
 
 ---
 
