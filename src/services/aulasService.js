@@ -12,6 +12,17 @@ export function updateAula(id, body) {
   return request(`/aulas/${id}`, { method: 'PUT', body })
 }
 
+export function deleteAula(id) {
+  return request(`/aulas/${id}`, { method: 'DELETE' })
+}
+
+export function importarFrequenciasCsv(csvContent, origem = 'upload-frontend.csv') {
+  return request('/importacoes/frequencias', {
+    method: 'POST',
+    body: { csvContent, origem },
+  })
+}
+
 export function realizarAula(id, conteudo) {
   return request(`/aulas/${id}/realizar`, { method: 'PATCH', body: { conteudo } })
 }

@@ -26,28 +26,35 @@ jobs:
           cache: 'pip'
           cache-dependency-path: data_science/requirements.txt
 
-      - name: Install Python dependencies
-        run: python -m pip install -r data_science/requirements.txt
+      - name: Install Python dependencies and static linter
+        run: python -m pip install -r data_science/requirements.txt ruff
+
+      - name: Run Ruff static analysis
+        run: ruff check data_science/src data_science/tests
 
       - name: Run pytest suite
         env:
           PYTHONPATH: data_science/src
         run: pytest -v data_science/tests
 
-      - name: Run full ETL, analytics and chart generation pipeline
+      - name: Run full ETL, analytics and chart generation pipeline (raw e sample)
         env:
           PYTHONPATH: data_science/src
         run: |
           python -m edulytics_ds.pipeline --raw-dir data_science/data/raw --output-dir data_science/data/ci_run
           test -f data_science/data/ci_run/output/etl_report.json
+          test -f data_science/data/ci_run/output/etl_execution_log.json
           test -f data_science/data/ci_run/output/analytics_summary.json
           test -f data_science/data/ci_run/output/charts/frequencia_por_turma.png
           test -f data_science/data/ci_run/output/charts/correlacao_frequencia_nota.png
           test -f data_science/data/ci_run/output/charts/distribuicao_risco.png
+          python -m edulytics_ds.pipeline --raw-dir data/sample --output-dir data_science/data/ci_sample_run
+          test -f data_science/data/ci_sample_run/output/etl_execution_log.json
+          test -f data_science/data/ci_sample_run/output/analytics_summary.json
 
       - name: Upload Data Science reports and charts
         uses: actions/upload-artifact@v4
         with:
-          name: edulytics-data-science-output
+          name: edulytics-data-science-output-${{ github.sha }}
           path: data_science/data/ci_run/output/
           retention-days: 3

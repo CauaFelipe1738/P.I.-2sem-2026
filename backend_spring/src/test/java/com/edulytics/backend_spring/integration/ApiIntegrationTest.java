@@ -14,11 +14,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -55,6 +57,9 @@ class ApiIntegrationTest {
 
     @Autowired
     private PlanoRepository planoRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private String login(String email, String senha) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
@@ -405,5 +410,106 @@ class ApiIntegrationTest {
         }
 
         assertFalse(auditoriaRepository.findAll().isEmpty());
+    }
+
+    @Test
+    void regrasFaltaJustificada134SaudeLgpd137ImportacaoCsvViewsEInfo() throws Exception {
+        String profToken = login("ana@exemplo.com", "123456");
+        String alunoToken = login("carla@exemplo.com", "123456");
+
+        // Cria aula própria para testes #134 e importação CSV
+        MvcResult aulaRes = mockMvc.perform(post("/api/v1/aulas")
+                .header("Authorization", "Bearer " + profToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"disciplinaTurmaId\":1,\"dataAula\":\"2026-06-18\",\"horarioInicio\":\"19:00\",\"horarioFim\":\"20:30\",\"conteudo\":\"Aula Regras V4\",\"status\":\"PLANEJADA\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("PLANEJADA"))
+            .andReturn();
+        long aulaId = objectMapper.readTree(aulaRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // #134: FALTA_JUSTIFICADA sem justificativa -> 422
+        mockMvc.perform(post("/api/v1/aulas/" + aulaId + "/frequencias")
+                .header("Authorization", "Bearer " + profToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"itens\":[{\"alunoId\":1,\"statusPresenca\":\"FALTA_JUSTIFICADA\",\"justificativa\":\"   \"}]}"))
+            .andExpect(status().isUnprocessableEntity());
+
+        // #134: FALTA_JUSTIFICADA com justificativa -> 201 e PUT sem justificativa -> 422
+        MvcResult freqRes = mockMvc.perform(post("/api/v1/aulas/" + aulaId + "/frequencias")
+                .header("Authorization", "Bearer " + profToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"itens\":[{\"alunoId\":1,\"statusPresenca\":\"FALTA_JUSTIFICADA\",\"justificativa\":\"Declaração médica\"}]}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$[0].statusPresenca").value("FALTA_JUSTIFICADA"))
+            .andReturn();
+        long freqId = objectMapper.readTree(freqRes.getResponse().getContentAsString()).get(0).get("id").asLong();
+
+        mockMvc.perform(put("/api/v1/frequencias/" + freqId)
+                .header("Authorization", "Bearer " + profToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"statusPresenca\":\"FALTA_JUSTIFICADA\",\"justificativa\":\"\"}"))
+            .andExpect(status().isUnprocessableEntity());
+
+        // #137: Comentário SAUDE com visivelAluno=true força visivelAluno=false
+        MvcResult saudeRes = mockMvc.perform(post("/api/v1/comentarios")
+                .header("Authorization", "Bearer " + profToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"alunoId\":1,\"disciplinaTurmaId\":1,\"titulo\":\"Sigilo Saude #137\",\"tipo\":\"SAUDE\",\"classificacao\":\"ATENCAO\",\"descricao\":\"Restrito docente\",\"visivelAluno\":true}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.visivelAluno").value(false))
+            .andReturn();
+        long saudeId = objectMapper.readTree(saudeRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // Alterar para visivelAluno=true mantendo SAUDE continua bloqueado como false
+        mockMvc.perform(put("/api/v1/comentarios/" + saudeId)
+                .header("Authorization", "Bearer " + profToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tipo\":\"SAUDE\",\"visivelAluno\":true}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.visivelAluno").value(false));
+
+        MvcResult meRes = mockMvc.perform(get("/api/v1/me/desempenho")
+                .header("Authorization", "Bearer " + alunoToken))
+            .andExpect(status().isOk())
+            .andReturn();
+        for (JsonNode c : objectMapper.readTree(meRes.getResponse().getContentAsString()).get("comentarios")) {
+            assertFalse("Sigilo Saude #137".equals(c.get("titulo").asText()));
+        }
+
+        // Importação CSV com linhas válidas + inválidas (duplicata, status inválido, falta justificada sem texto)
+        String csv = "aula_id,aluno_id,status_presenca,justificativa,observacao\n"
+            + aulaId + ",2,ATRASO,Transito,Importado\n"
+            + aulaId + ",2,PRESENTE,,Duplicado no CSV\n"
+            + aulaId + ",3,FALTA_JUSTIFICADA,,Sem justificativa\n"
+            + aulaId + ",3,INEXISTENTE,,Status invalido";
+        String importPayload = objectMapper.writeValueAsString(java.util.Map.of("csvContent", csv, "origem", "teste-integracao.csv"));
+
+        mockMvc.perform(post("/api/v1/importacoes/frequencias")
+                .header("Authorization", "Bearer " + profToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(importPayload))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalLinhas").value(4))
+            .andExpect(jsonPath("$.aceitos").value(1))
+            .andExpect(jsonPath("$.rejeitados").value(3))
+            .andExpect(jsonPath("$.erros.length()").value(3));
+
+        // Analytics com periodoId e taxaAderenciaAulas + /actuator/info
+        mockMvc.perform(get("/api/v1/indicadores/analytics?cursoId=1&periodoId=1")
+                .header("Authorization", "Bearer " + profToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.resumoPorTurma[0].taxaAderenciaAulas").isNumber());
+
+        mockMvc.perform(get("/actuator/info"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.app.version").value("1.1.0"));
+
+        // Views SQL da migração Flyway V4 funcionando em SQL real
+        Integer countFreqView = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM vw_frequencia_alunos", Integer.class);
+        Integer countTurmaView = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM vw_desempenho_turmas", Integer.class);
+        assertNotNull(countFreqView);
+        assertNotNull(countTurmaView);
+        assertTrue(countFreqView >= 3);
+        assertTrue(countTurmaView >= 1);
     }
 }

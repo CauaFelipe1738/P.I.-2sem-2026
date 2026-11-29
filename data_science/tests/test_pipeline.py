@@ -2,7 +2,6 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-
 from edulytics_ds.analytics import (
     calcular_correlacao_pearson,
     calcular_media_ponderada,
@@ -10,10 +9,11 @@ from edulytics_ds.analytics import (
     calcular_taxa_frequencia,
     is_presenca_contabilizada,
 )
-from edulytics_ds.etl import run_etl
+from edulytics_ds.etl import run_etl, validate_csv_schemas
 from edulytics_ds.pipeline import run_full_pipeline
 
 RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
+SAMPLE_DIR = Path(__file__).resolve().parents[2] / "data" / "sample"
 
 
 def test_etl_limpa_duplicidades_e_rejeita_registros_invalidos(tmp_path: Path) -> None:
@@ -23,9 +23,9 @@ def test_etl_limpa_duplicidades_e_rejeita_registros_invalidos(tmp_path: Path) ->
 
     report = run_etl(RAW_DIR, processed_dir, rejected_dir, output_dir)
 
-    assert report["frequencias"]["lidos"] == 28
+    assert report["frequencias"]["lidos"] == 29
     assert report["frequencias"]["validos"] == 24
-    assert report["frequencias"]["rejeitados"] == 4
+    assert report["frequencias"]["rejeitados"] == 5
 
     assert report["notas"]["lidos"] == 16
     assert report["notas"]["validos"] == 12
@@ -35,14 +35,32 @@ def test_etl_limpa_duplicidades_e_rejeita_registros_invalidos(tmp_path: Path) ->
     assert report["motivos"]["STATUS_PRESENCA_INVALIDO"] == 1
     assert report["motivos"]["FK_ALUNO_INEXISTENTE"] == 1
     assert report["motivos"]["DATA_REGISTRO_INVALIDA"] == 1
+    assert report["motivos"]["FALTA_JUSTIFICADA_SEM_JUSTIFICATIVA"] == 1
     assert report["motivos"]["NOTA_NEGATIVA"] == 1
     assert report["motivos"]["NOTA_ACIMA_VALOR_TOTAL"] == 1
     assert report["motivos"]["DUPLICIDADE_AVALIACAO_ALUNO"] == 1
     assert report["motivos"]["FK_AVALIACAO_INEXISTENTE"] == 1
 
     rejeitados_df = pd.read_csv(rejected_dir / "rejeitados.csv")
-    assert len(rejeitados_df) == 8
+    assert len(rejeitados_df) == 9
     assert (output_dir / "etl_report.json").exists()
+    assert (output_dir / "etl_execution_log.json").exists()
+
+
+def test_validate_csv_schemas_e_data_sample(tmp_path: Path) -> None:
+    schema_raw = validate_csv_schemas(RAW_DIR)
+    assert "frequencias.csv" in schema_raw
+    assert SAMPLE_DIR.exists()
+    schema_sample = validate_csv_schemas(SAMPLE_DIR)
+    assert len(schema_sample) == 7
+
+    bad_dir = tmp_path / "bad_csv"
+    bad_dir.mkdir(parents=True, exist_ok=True)
+    for csv_file in SAMPLE_DIR.glob("*.csv"):
+        (bad_dir / csv_file.name).write_text(csv_file.read_text(encoding="utf-8"), encoding="utf-8")
+    (bad_dir / "turmas.csv").write_text("turma_id,nome_turma\n1,TSI\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Colunas obrigatórias ausentes"):
+        validate_csv_schemas(bad_dir)
 
 
 def test_formulas_oficiais_corte_75_atraso_e_pearson() -> None:
@@ -92,9 +110,12 @@ def test_pipeline_completo_gera_resumo_e_graficos(tmp_path: Path) -> None:
     assert summary["distribuicao_risco"]["MEDIO"] >= 1
     assert summary["distribuicao_risco"]["BAIXO"] >= 2
     assert len(summary["resumo_por_turma"]) == 2
+    assert summary["resumo_por_turma"][0]["taxa_aderencia_aulas"] == 100
     assert len(summary["resumo_por_periodo"]) >= 1
+    assert len(summary["comparativo_periodos"]) >= 1
 
     assert (tmp_path / "output" / "analytics_summary.json").exists()
+    assert (tmp_path / "output" / "etl_execution_log.json").exists()
     for chart in result["charts"]:
         p = Path(chart)
         assert p.exists()

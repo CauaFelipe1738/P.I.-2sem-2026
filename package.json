@@ -1,7 +1,7 @@
 {
   "name": "vite-project",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,7 @@
     "test:integration": "node --test tests/servicesIntegration.test.js tests/httpContractIntegration.test.js",
     "test:devops": "node --test tests/devops.test.js",
     "test:e2e:backend": "node --test tests/realBackendE2E.test.js",
+    "test:smoke:cloud": "node infra/aws/smoke-test-cloud.mjs",
     "test": "node --test tests/*.test.js",
     "preview": "vite preview"
   },
