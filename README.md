@@ -122,21 +122,29 @@ erDiagram
    npm install
    ```
 
-2. **Configure o ambiente** (necessário para executar o Docker Compose; sem `.env`, o frontend inicia automaticamente no modo `Mock /api/v1` compatível com o seed do PostgreSQL):
+2. **Modo 100% Local Offline com Mock (sem AWS, sem Java, sem Docker e sem APIs externas)**:
+   - Ideal para demonstrações garantidas mesmo sem internet ou com a sessão do AWS Academy pausada.
+   - O simulador local (`src/services/mockApiServer.js`) espelha 100% o contrato `/api/v1` e a massa completa do backend (**4 professores, 4 cursos, 5 turmas, 8 disciplinas, 38 alunos, 30 aulas, 15 avaliações, predições OLS/Pearson, gráficos de Ciência de Dados e LGPD**), com persistência em `localStorage`:
+   ```bash
+   npm run dev:mock       # Inicia servidor local 100% offline (ignora .env)
+   npm run build:mock     # Gera bundle estático dist/ 100% standalone offline
+   npm run preview:mock   # Compila e serve a versão 100% offline em http://localhost:4173
+   ```
+   - **Plano B automático em produção/HTTP**: você também pode abrir qualquer ambiente com `?mode=mock` na URL (ex.: `/login?mode=mock`) ou clicar no botão **"Usar Modo Local (Mock)"** exibido automaticamente caso a API/AWS esteja fora do ar. Para retornar à API real, use `?mode=auto` ou o link **"Voltar para API (HTTP)"**.
+
+   > **Credenciais de demonstração (idênticas no modo Mock 100% offline e no backend Spring Boot / RDS)**:
+   > - **Professores**: `ana@exemplo.com`, `bruno@exemplo.com`, `camila@exemplo.com`, `rodrigo@exemplo.com` (senha `123456`)
+   > - **Alunos (38 ativos)**: `carla@exemplo.com`, `diego@exemplo.com`, `elisa@exemplo.com`, `felipe@exemplo.com`, entre outros (senha `123456`)
+
+3. **Modo Integrado com API HTTP (Local ou AWS)**:
    ```bash
    cp .env.example .env
    ```
-   Ajuste `VITE_API_URL` (ex.: `https://api.seu-dominio.com` ou `http://localhost:8080`) e `VITE_API_MODE=http`.
-   Antes de subir a stack Docker, defina `PGADMIN_DEFAULT_PASSWORD` no `.env` com uma senha forte e única.
-
-   > **Credenciais de demonstração no modo Mock `/api/v1`** (espelhando o seed de `monitoramento_academico.sql`):
-   > - **Professor**: `ana@exemplo.com` / `123456` (ou `bruno@exemplo.com` / `123456`)
-   > - **Aluno**: `carla@exemplo.com` / `123456` (ou `diego@exemplo.com`, `elisa@exemplo.com`, `felipe@exemplo.com` / `123456`)
-
-3. **Execute o servidor de desenvolvimento**:
+   Ajuste `VITE_API_URL` (ex.: `https://<SEU-IP>.sslip.io` ou `http://localhost:8080`) e `VITE_API_MODE=http`, e execute:
    ```bash
-   npm run dev
+   npm run dev:http
    ```
+   Antes de subir a stack Docker, defina `PGADMIN_DEFAULT_PASSWORD` no `.env` com uma senha forte e única.
 
 4. **Execute o servidor HTTP local de contrato (opcional, para testar modo `http` sem JVM)**:
    ```bash
@@ -227,4 +235,4 @@ erDiagram
   - **Regressão Linear OLS ($\hat{y} = \beta_1 \cdot \text{freq} + \beta_0$) & Correlação de Pearson ($r$)**: modela a relação entre assiduidade e média ponderada na turma.
   - **Nota Projetada (`notaProjetada`)**: combina histórico ponderado (60%), projeção da regressão OLS (40%) e ponderação comportamental (`POSITIVO`/`ATENCAO`/`NEGATIVO`).
   - **Score Explicável (`0–100`), Probabilidade Logística (`1–99%`), Perfil Comportamental (`ENGAJADO` / `OSCILANTE` / `DESENGAJAMENTO_PROGRESSIVO`), Tendência (`ALTA` / `ESTAVEL` / `QUEDA`) e Recomendação Pedagógica**: disponíveis em tempo real no painel docente (`DesempenhoPage.jsx`), em `GET /api/v1/indicadores/analytics` e no pipeline batch Python (`data_science/` + simulador opcional de telemetria [`telemetry.py`](./data_science/src/edulytics_ds/telemetry.py)).
-- **Observação AWS Academy Learner Lab**: sessões do laboratório possuem créditos limitados; EC2 e RDS podem ser pausados (`Stop`) entre apresentações usando o runbook de Start/Stop em [`docs/GUIA_DEPLOY_AWS.md`](./docs/GUIA_DEPLOY_AWS.md).
+- **Observação AWS Academy Learner Lab**: sessões do laboratório possuem créditos limitados e pausam EC2/RDS automaticamente ao encerrar (podendo alterar o IP público da EC2 e o subdomínio `*.sslip.io`). Para religar toda a stack e atualizar automaticamente `.env`, certificado Let's Encrypt e S3 em uma nova sessão, execute `.\infra\aws\resume-aws-session.ps1` (Windows) ou `bash infra/aws/resume-aws-session.sh` (Linux/macOS), conforme detalhado em [`docs/GUIA_DEPLOY_AWS.md`](./docs/GUIA_DEPLOY_AWS.md).

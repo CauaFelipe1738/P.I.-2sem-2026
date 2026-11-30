@@ -283,6 +283,8 @@ test('DevOps Gate 8: manifestos de implantação AWS, smoke test nuvem e guia op
     'smoke-test-cloud.mjs',
     'monitor-health.sh',
     'run-analytics-cloud.sh',
+    'resume-aws-session.ps1',
+    'resume-aws-session.sh',
   ]) {
     assert.equal(
       fs.existsSync(path.join(ROOT, 'infra', 'aws', scriptFile)),
@@ -290,6 +292,12 @@ test('DevOps Gate 8: manifestos de implantação AWS, smoke test nuvem e guia op
       `Script AWS ausente: infra/aws/${scriptFile}`,
     )
   }
+
+  assert.equal(
+    fs.existsSync(path.join(ROOT, 'scripts', 'run-vite-mode.mjs')),
+    true,
+    'Wrapper multiplataforma scripts/run-vite-mode.mjs ausente',
+  )
 
   const guiaPath = path.join(ROOT, 'docs', 'GUIA_DEPLOY_AWS.md')
   assert.equal(fs.existsSync(guiaPath), true, 'docs/GUIA_DEPLOY_AWS.md ausente')

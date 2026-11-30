@@ -1,3 +1,10 @@
+import {
+  getApiMode,
+  isConnectionFailureError,
+  setRuntimeTransport,
+  setStoredToken,
+} from '../../services/apiClient.js'
+
 export function LoadingState({ label = 'Carregando dados...' }) {
   return (
     <div
@@ -17,6 +24,15 @@ export function ErrorBanner({ error, onRetry }) {
     typeof error === 'string'
       ? error
       : error.detail || error.title || error.message || 'Ocorreu um erro inesperado.'
+  const canFallbackToMock = getApiMode() === 'http' && isConnectionFailureError(error)
+
+  function handleActivateMock() {
+    setStoredToken(null)
+    setRuntimeTransport('mock')
+    if (typeof window !== 'undefined' && window.location) {
+      window.location.assign('/login')
+    }
+  }
 
   return (
     <div
@@ -27,15 +43,26 @@ export function ErrorBanner({ error, onRetry }) {
         <strong className="font-semibold">{error.title || 'Não foi possível concluir'}</strong>
         <p className="mt-0.5 text-xs text-rose-800">{message}</p>
       </div>
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100"
-        >
-          Tentar novamente
-        </button>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {canFallbackToMock && (
+          <button
+            type="button"
+            onClick={handleActivateMock}
+            className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+          >
+            Usar Modo Local (Mock)
+          </button>
+        )}
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+          >
+            Tentar novamente
+          </button>
+        )}
+      </div>
     </div>
   )
 }

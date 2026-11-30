@@ -8,190 +8,854 @@ import {
   isPresencaContabilizada,
 } from '../utils/academicMetrics.js'
 
-const MOCK_STORAGE_KEY = 'edulytics.api-mock.v1'
+const MOCK_STORAGE_KEY = 'edulytics.api-mock.v2'
 
 function createSeedDatabase() {
+  const professores = [
+    { id: 1, usuarioId: 1, nomeCompleto: 'Ana Martins', formacao: 'Mestrado em Computação' },
+    { id: 2, usuarioId: 2, nomeCompleto: 'Bruno Almeida', formacao: 'Engenharia de Dados & Cloud' },
+    { id: 3, usuarioId: 3, nomeCompleto: 'Camila Nogueira', formacao: 'Especialista em Machine Learning' },
+    { id: 4, usuarioId: 4, nomeCompleto: 'Rodrigo Teles', formacao: 'Engenharia de Controle e Automação' },
+  ]
+
+  const usuarios = [
+    { id: 1, email: 'ana@exemplo.com', senha: '123456', cargo: 'Professor', ativo: true, professorId: 1, alunoId: null, nomeCompleto: 'Ana Martins' },
+    { id: 2, email: 'bruno@exemplo.com', senha: '123456', cargo: 'Professor', ativo: true, professorId: 2, alunoId: null, nomeCompleto: 'Bruno Almeida' },
+    { id: 3, email: 'camila@exemplo.com', senha: '123456', cargo: 'Professor', ativo: true, professorId: 3, alunoId: null, nomeCompleto: 'Camila Nogueira' },
+    { id: 4, email: 'rodrigo@exemplo.com', senha: '123456', cargo: 'Professor', ativo: true, professorId: 4, alunoId: null, nomeCompleto: 'Rodrigo Teles' },
+  ]
+
+  const periodos = [
+    { id: 1, nomePeriodo: '1º Semestre', anoLetivo: 2026, dataInicio: '2026-02-02', dataFim: '2026-07-10' },
+    { id: 2, nomePeriodo: '2º Semestre', anoLetivo: 2026, dataInicio: '2026-08-03', dataFim: '2026-12-18' },
+  ]
+
+  const cursos = [
+    {
+      id: 1,
+      nome: 'Tecnologia em Sistemas para Internet',
+      descricao: 'Desenvolvimento web full stack, banco de dados e arquitetura em nuvem.',
+      cargaHoraria: 2000,
+      status: 'ATIVO',
+    },
+    {
+      id: 2,
+      nome: 'Análise e Desenvolvimento de Sistemas',
+      descricao: 'Projeto, dados, testes e APIs REST.',
+      cargaHoraria: 2400,
+      status: 'ATIVO',
+    },
+    {
+      id: 3,
+      nome: 'Técnico em Ciência de Dados e IA',
+      descricao: 'Estatística aplicada, pipelines ETL e modelos preditivos.',
+      cargaHoraria: 1600,
+      status: 'ATIVO',
+    },
+    {
+      id: 4,
+      nome: 'Técnico em Automação Industrial e IoT',
+      descricao: 'CLPs, telemetria em tempo real e redes industriais.',
+      cargaHoraria: 1800,
+      status: 'ATIVO',
+    },
+  ]
+
+  const turmas = [
+    { id: 1, cursoId: 1, periodoId: 1, nomeTurma: 'TSI-1A', turno: 'NOTURNO' },
+    { id: 2, cursoId: 2, periodoId: 1, nomeTurma: 'ADS-2B', turno: 'MATUTINO' },
+    { id: 3, cursoId: 3, periodoId: 1, nomeTurma: 'CDS-1A', turno: 'VESPERTINO' },
+    { id: 4, cursoId: 1, periodoId: 2, nomeTurma: 'TSI-2A', turno: 'NOTURNO' },
+    { id: 5, cursoId: 4, periodoId: 2, nomeTurma: 'AUT-2A', turno: 'NOTURNO' },
+  ]
+
+  const disciplinas = [
+    { id: 1, nome: 'Desenvolvimento Web com React', descricao: 'SPA, hooks, roteamento e REST.', cargaHoraria: 80 },
+    { id: 2, nome: 'Banco de Dados Relacional', descricao: 'Modelagem ER, 3FN, SQL e Flyway.', cargaHoraria: 80 },
+    { id: 3, nome: 'Arquitetura Cloud & DevOps', descricao: 'Containers Docker, CI/CD e AWS.', cargaHoraria: 60 },
+    { id: 4, nome: 'Ciência de Dados Aplicada', descricao: 'ETL, correlação estatística e risco.', cargaHoraria: 60 },
+    { id: 5, nome: 'Estatística & Machine Learning', descricao: 'Regressão OLS, classificação logística e métricas.', cargaHoraria: 80 },
+    { id: 6, nome: 'Engenharia de Dados & ETL', descricao: 'Qualidade de dados, DuckDB, Parquet e pipelines.', cargaHoraria: 60 },
+    { id: 7, nome: 'Arquitetura Microsserviços & APIs', descricao: 'Spring Boot, OpenAPI, JWT e observabilidade.', cargaHoraria: 80 },
+    { id: 8, nome: 'CLPs, Sensores & Telemetria IoT', descricao: 'Supervisão industrial, MQTT e séries temporais.', cargaHoraria: 80 },
+  ]
+
+  const disciplinasTurma = [
+    { id: 1, disciplinaId: 1, turmaId: 1 },
+    { id: 2, disciplinaId: 2, turmaId: 2 },
+    { id: 3, disciplinaId: 3, turmaId: 1 },
+    { id: 4, disciplinaId: 4, turmaId: 2 },
+    { id: 5, disciplinaId: 5, turmaId: 3 },
+    { id: 6, disciplinaId: 6, turmaId: 3 },
+    { id: 7, disciplinaId: 7, turmaId: 4 },
+    { id: 8, disciplinaId: 8, turmaId: 5 },
+  ]
+
+  const professorDisciplinasTurma = [
+    { professorId: 1, disciplinaTurmaId: 1 },
+    { professorId: 1, disciplinaTurmaId: 3 },
+    { professorId: 1, disciplinaTurmaId: 5 },
+    { professorId: 1, disciplinaTurmaId: 7 },
+    { professorId: 1, disciplinaTurmaId: 8 },
+    { professorId: 2, disciplinaTurmaId: 2 },
+    { professorId: 2, disciplinaTurmaId: 4 },
+    { professorId: 2, disciplinaTurmaId: 6 },
+    { professorId: 3, disciplinaTurmaId: 5 },
+    { professorId: 3, disciplinaTurmaId: 7 },
+    { professorId: 4, disciplinaTurmaId: 8 },
+  ]
+
+  // Espelha exatamente a massa de 38 estudantes de DevSeedConfig.java (IDs 1..4 preservam contratos de testes)
+  const specsT1 = [
+    { email: 'carla@exemplo.com', nome: 'Carla Souza', matricula: '2026001', nascimento: '2004-05-12', turmaId: 1, presencas: ['PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE', 'ATRASO', 'PRESENTE'], notas: [8.5, 9.0, 9.5] },
+    { email: 'diego@exemplo.com', nome: 'Diego Lima', matricula: '2026002', nascimento: '2003-09-21', turmaId: 1, presencas: ['PRESENTE', 'ATRASO', 'PRESENTE', 'AUSENTE', 'PRESENTE', 'PRESENTE'], notas: [7.0, 7.6, 8.2] },
+    { email: 'elisa@exemplo.com', nome: 'Elisa Costa', matricula: '2026003', nascimento: '2004-11-03', turmaId: 1, presencas: ['PRESENTE', 'FALTA_JUSTIFICADA', 'AUSENTE', 'PRESENTE', 'AUSENTE', 'FALTA_JUSTIFICADA'], notas: [6.8, 5.6, 4.9] },
+    { email: 'gabriel@exemplo.com', nome: 'Gabriel Mendes', matricula: '2026005', nascimento: '2003-03-14', turmaId: 1, presencas: ['PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE'], notas: [9.0, 9.4, 9.7] },
+    { email: 'helena@exemplo.com', nome: 'Helena Duarte', matricula: '2026006', nascimento: '2004-07-29', turmaId: 1, presencas: ['PRESENTE', 'AUSENTE', 'PRESENTE', 'ATRASO', 'AUSENTE', 'PRESENTE'], notas: [7.2, 6.9, 6.4] },
+    { email: 'igor@exemplo.com', nome: 'Igor Nogueira', matricula: '2026007', nascimento: '2002-12-08', turmaId: 1, presencas: ['AUSENTE', 'PRESENTE', 'AUSENTE', 'FALTA_JUSTIFICADA', 'AUSENTE', 'AUSENTE'], notas: [5.5, 4.8, 3.9] },
+    { email: 'juliana@exemplo.com', nome: 'Juliana Pires', matricula: '2026008', nascimento: '2004-01-19', turmaId: 1, presencas: ['PRESENTE', 'PRESENTE', 'ATRASO', 'PRESENTE', 'PRESENTE', 'PRESENTE'], notas: [8.0, 8.5, 8.9] },
+    { email: 'lucas@exemplo.com', nome: 'Lucas Ferreira', matricula: '2026009', nascimento: '2003-06-25', turmaId: 1, presencas: ['PRESENTE', 'ATRASO', 'ATRASO', 'AUSENTE', 'PRESENTE', 'AUSENTE'], notas: [6.5, 6.6, 6.5] },
+    { email: 'bruna.campos@exemplo.com', nome: 'Bruna Campos', matricula: '2026017', nascimento: '2004-03-15', turmaId: 1, presencas: ['PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE', 'ATRASO'], notas: [8.6, 8.9, 9.1] },
+    { email: 'caio@exemplo.com', nome: 'Caio Monteiro', matricula: '2026018', nascimento: '2003-01-22', turmaId: 1, presencas: ['PRESENTE', 'AUSENTE', 'PRESENTE', 'AUSENTE', 'ATRASO', 'AUSENTE'], notas: [6.4, 5.8, 5.1] },
+  ]
+
+  const specsT2 = [
+    { email: 'felipe@exemplo.com', nome: 'Felipe Rocha', matricula: '2026004', nascimento: '2002-08-18', turmaId: 2, presencas: ['PRESENTE', 'PRESENTE', 'ATRASO', 'PRESENTE', 'PRESENTE', 'PRESENTE'], notas: [8.2, 8.6, 9.1] },
+    { email: 'mariana@exemplo.com', nome: 'Mariana Alves', matricula: '2026010', nascimento: '2004-04-07', turmaId: 2, presencas: ['PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE'], notas: [9.2, 9.5, 9.8] },
+    { email: 'nicolas@exemplo.com', nome: 'Nicolas Barbosa', matricula: '2026011', nascimento: '2003-10-11', turmaId: 2, presencas: ['PRESENTE', 'AUSENTE', 'AUSENTE', 'PRESENTE', 'FALTA_JUSTIFICADA', 'AUSENTE'], notas: [6.2, 5.0, 4.2] },
+    { email: 'olivia@exemplo.com', nome: 'Olívia Teixeira', matricula: '2026012', nascimento: '2004-02-23', turmaId: 2, presencas: ['PRESENTE', 'PRESENTE', 'ATRASO', 'PRESENTE', 'AUSENTE', 'PRESENTE'], notas: [7.6, 8.0, 8.4] },
+    { email: 'pedro@exemplo.com', nome: 'Pedro Henrique', matricula: '2026013', nascimento: '2002-11-16', turmaId: 2, presencas: ['AUSENTE', 'AUSENTE', 'PRESENTE', 'AUSENTE', 'AUSENTE', 'PRESENTE'], notas: [5.2, 4.5, 4.0] },
+    { email: 'rafaela@exemplo.com', nome: 'Rafaela Gomes', matricula: '2026014', nascimento: '2004-08-30', turmaId: 2, presencas: ['PRESENTE', 'PRESENTE', 'PRESENTE', 'ATRASO', 'PRESENTE', 'PRESENTE'], notas: [8.4, 8.7, 9.0] },
+    { email: 'samuel@exemplo.com', nome: 'Samuel Ribeiro', matricula: '2026015', nascimento: '2003-05-05', turmaId: 2, presencas: ['PRESENTE', 'ATRASO', 'AUSENTE', 'PRESENTE', 'PRESENTE', 'ATRASO'], notas: [6.9, 6.8, 7.0] },
+    { email: 'thiago@exemplo.com', nome: 'Thiago Cardoso', matricula: '2026016', nascimento: '2003-12-02', turmaId: 2, presencas: ['PRESENTE', 'FALTA_JUSTIFICADA', 'PRESENTE', 'AUSENTE', 'ATRASO', 'AUSENTE'], notas: [7.0, 6.2, 5.7] },
+  ]
+
+  const specsT3 = [
+    { email: 'amanda.silva@exemplo.com', nome: 'Amanda Silva', matricula: '2026019', nascimento: '2004-06-10', turmaId: 3, presencas: ['PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE'], notas: [9.1, 9.4, 9.6] },
+    { email: 'bernardo@exemplo.com', nome: 'Bernardo Vieira', matricula: '2026020', nascimento: '2003-07-14', turmaId: 3, presencas: ['PRESENTE', 'PRESENTE', 'ATRASO', 'PRESENTE', 'PRESENTE', 'PRESENTE'], notas: [8.1, 8.5, 8.8] },
+    { email: 'clara.melo@exemplo.com', nome: 'Clara Melo', matricula: '2026021', nascimento: '2004-09-04', turmaId: 3, presencas: ['PRESENTE', 'ATRASO', 'PRESENTE', 'AUSENTE', 'PRESENTE', 'PRESENTE'], notas: [7.4, 7.6, 7.9] },
+    { email: 'danilo.cruz@exemplo.com', nome: 'Danilo Cruz', matricula: '2026022', nascimento: '2002-10-28', turmaId: 3, presencas: ['PRESENTE', 'AUSENTE', 'AUSENTE', 'PRESENTE', 'AUSENTE', 'FALTA_JUSTIFICADA'], notas: [6.3, 5.4, 4.7] },
+    { email: 'eduarda.luz@exemplo.com', nome: 'Eduarda Luz', matricula: '2026023', nascimento: '2004-01-08', turmaId: 3, presencas: ['PRESENTE', 'PRESENTE', 'PRESENTE', 'ATRASO', 'PRESENTE', 'PRESENTE'], notas: [8.7, 9.0, 9.2] },
+    { email: 'fernando.dias@exemplo.com', nome: 'Fernando Dias', matricula: '2026024', nascimento: '2003-04-19', turmaId: 3, presencas: ['AUSENTE', 'PRESENTE', 'AUSENTE', 'AUSENTE', 'PRESENTE', 'AUSENTE'], notas: [5.6, 4.9, 4.2] },
+    { email: 'giovanna@exemplo.com', nome: 'Giovanna Ramos', matricula: '2026025', nascimento: '2004-12-13', turmaId: 3, presencas: ['PRESENTE', 'ATRASO', 'PRESENTE', 'AUSENTE', 'ATRASO', 'PRESENTE'], notas: [7.1, 7.0, 6.8] },
+    { email: 'henrique@exemplo.com', nome: 'Henrique Moura', matricula: '2026026', nascimento: '2003-02-17', turmaId: 3, presencas: ['PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE', 'ATRASO', 'PRESENTE'], notas: [8.3, 8.6, 8.9] },
+  ]
+
+  const specsT4 = [
+    { email: 'isabela.farias@exemplo.com', nome: 'Isabela Farias', matricula: '2026027', nascimento: '2004-03-27', turmaId: 4, presencas: ['PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE'], notas: [9.0, 9.3, 9.7] },
+    { email: 'joao.pacheco@exemplo.com', nome: 'João Pacheco', matricula: '2026028', nascimento: '2003-08-09', turmaId: 4, presencas: ['PRESENTE', 'PRESENTE', 'ATRASO', 'PRESENTE', 'AUSENTE', 'PRESENTE'], notas: [7.8, 8.1, 8.5] },
+    { email: 'larissa.brito@exemplo.com', nome: 'Larissa Brito', matricula: '2026029', nascimento: '2004-05-22', turmaId: 4, presencas: ['PRESENTE', 'AUSENTE', 'PRESENTE', 'FALTA_JUSTIFICADA', 'PRESENTE', 'AUSENTE'], notas: [6.7, 6.1, 5.5] },
+    { email: 'matheus.prado@exemplo.com', nome: 'Matheus Prado', matricula: '2026030', nascimento: '2002-09-15', turmaId: 4, presencas: ['AUSENTE', 'AUSENTE', 'PRESENTE', 'AUSENTE', 'PRESENTE', 'AUSENTE'], notas: [5.4, 4.6, 4.1] },
+    { email: 'natalia.costa@exemplo.com', nome: 'Natália Vasconcelos', matricula: '2026031', nascimento: '2004-11-20', turmaId: 4, presencas: ['PRESENTE', 'PRESENTE', 'PRESENTE', 'ATRASO', 'PRESENTE', 'PRESENTE'], notas: [8.5, 8.8, 9.1] },
+    { email: 'otavio.reis@exemplo.com', nome: 'Otávio Reis', matricula: '2026032', nascimento: '2003-06-03', turmaId: 4, presencas: ['PRESENTE', 'ATRASO', 'AUSENTE', 'PRESENTE', 'PRESENTE', 'ATRASO'], notas: [7.2, 7.4, 7.6] },
+  ]
+
+  const specsT5 = [
+    { email: 'paula.andrade@exemplo.com', nome: 'Paula Andrade', matricula: '2026033', nascimento: '2004-07-01', turmaId: 5, presencas: ['PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE', 'PRESENTE'], notas: [8.9, 9.2, 9.5] },
+    { email: 'renan.correia@exemplo.com', nome: 'Renan Correia', matricula: '2026034', nascimento: '2003-10-26', turmaId: 5, presencas: ['PRESENTE', 'ATRASO', 'PRESENTE', 'PRESENTE', 'ATRASO', 'PRESENTE'], notas: [7.9, 8.2, 8.4] },
+    { email: 'sofia.martins@exemplo.com', nome: 'Sofia Martins', matricula: '2026035', nascimento: '2004-04-18', turmaId: 5, presencas: ['PRESENTE', 'PRESENTE', 'AUSENTE', 'PRESENTE', 'AUSENTE', 'PRESENTE'], notas: [7.3, 6.8, 6.2] },
+    { email: 'tiago.freitas@exemplo.com', nome: 'Tiago Freitas', matricula: '2026036', nascimento: '2002-12-30', turmaId: 5, presencas: ['AUSENTE', 'PRESENTE', 'AUSENTE', 'AUSENTE', 'FALTA_JUSTIFICADA', 'AUSENTE'], notas: [5.8, 4.9, 4.3] },
+    { email: 'vitoria.lopes@exemplo.com', nome: 'Vitória Lopes', matricula: '2026037', nascimento: '2004-02-11', turmaId: 5, presencas: ['PRESENTE', 'PRESENTE', 'PRESENTE', 'ATRASO', 'PRESENTE', 'PRESENTE'], notas: [8.4, 8.8, 9.0] },
+    { email: 'yuri.santana@exemplo.com', nome: 'Yuri Santana', matricula: '2026038', nascimento: '2003-09-25', turmaId: 5, presencas: ['PRESENTE', 'AUSENTE', 'ATRASO', 'PRESENTE', 'PRESENTE', 'AUSENTE'], notas: [6.9, 6.6, 6.4] },
+  ]
+
+  const orderedSpecs = [
+    ...specsT1.slice(0, 3),
+    specsT2[0],
+    ...specsT1.slice(3),
+    ...specsT2.slice(1),
+    ...specsT3,
+    ...specsT4,
+    ...specsT5,
+  ]
+
+  const alunos = []
+  const matriculas = []
+  const alunoByEmail = new Map()
+  let nextUsuarioId = usuarios.length + 1
+  let nextAlunoId = 1
+  let nextMatriculaId = 1
+
+  for (const spec of orderedSpecs) {
+    const alunoId = nextAlunoId++
+    const usuarioId = nextUsuarioId++
+    usuarios.push({
+      id: usuarioId,
+      email: spec.email,
+      senha: '123456',
+      cargo: 'Aluno',
+      ativo: true,
+      professorId: null,
+      alunoId,
+      nomeCompleto: spec.nome,
+    })
+    const alunoObj = {
+      id: alunoId,
+      usuarioId,
+      nomeCompleto: spec.nome,
+      matriculaEscolar: spec.matricula,
+      dataIngresso: '2026-02-02',
+      dataNascimento: spec.nascimento,
+    }
+    alunos.push(alunoObj)
+    alunoByEmail.set(spec.email, { ...alunoObj, spec })
+    matriculas.push({
+      id: nextMatriculaId++,
+      alunoId,
+      turmaId: spec.turmaId,
+      dataMatricula: spec.turmaId >= 4 ? '2026-08-03' : '2026-02-02',
+      status: 'ATIVA',
+    })
+  }
+
+  // Usuário inativo de teste (USU-003)
+  usuarios.push({
+    id: nextUsuarioId,
+    email: 'inativo@exemplo.com',
+    senha: '123456',
+    cargo: 'Aluno',
+    ativo: false,
+    professorId: null,
+    alunoId: 99,
+    nomeCompleto: 'Usuário Inativo',
+  })
+
+  const turmasPlanosAula = [
+    {
+      disciplinaTurmaId: 1,
+      professorId: 1,
+      periodoId: 1,
+      prefixo: 'Web React',
+      datasAulas: ['2026-03-09', '2026-03-23', '2026-04-06', '2026-04-20', '2026-05-04', '2026-05-18'],
+      temas: [
+        'Componentes e Props React',
+        'Estado, Hooks e Formulários',
+        'Roteamento SPA e Context API',
+        'Integração REST com JWT',
+        'Tratamento RFC 7807 e Testes',
+        'Build de Produção e NGINX',
+      ],
+      datasAv: ['2026-03-30', '2026-04-27', '2026-05-25'],
+      specs: specsT1,
+    },
+    {
+      disciplinaTurmaId: 2,
+      professorId: 2,
+      periodoId: 1,
+      prefixo: 'Banco & Cloud',
+      datasAulas: ['2026-03-10', '2026-03-24', '2026-04-07', '2026-04-21', '2026-05-05', '2026-05-19'],
+      temas: [
+        'Modelagem ER e Chaves',
+        'Normalização 1FN, 2FN e 3FN',
+        'Migrações Versionadas Flyway',
+        'Constraints CHECK e LGPD',
+        'Views SQL Analíticas e Índices',
+        'Otimização EXPLAIN ANALYZE',
+      ],
+      datasAv: ['2026-03-31', '2026-04-28', '2026-05-26'],
+      specs: specsT2,
+    },
+    {
+      disciplinaTurmaId: 5,
+      professorId: 3,
+      periodoId: 1,
+      prefixo: 'Ciência de Dados',
+      datasAulas: ['2026-03-12', '2026-03-26', '2026-04-09', '2026-04-23', '2026-05-07', '2026-05-21'],
+      temas: [
+        'Estatística Descritiva e Boxplot',
+        'Correlação de Pearson e Outliers',
+        'Regressão Linear OLS',
+        'Sigmoide e Risco Logístico',
+        'Pipelines DuckDB e Validação',
+        'Indicadores Preditivos em Produção',
+      ],
+      datasAv: ['2026-03-27', '2026-04-24', '2026-05-22'],
+      specs: specsT3,
+    },
+    {
+      disciplinaTurmaId: 7,
+      professorId: 1,
+      periodoId: 2,
+      prefixo: 'Microsserviços',
+      datasAulas: ['2026-08-10', '2026-08-24', '2026-09-14', '2026-09-28', '2026-10-05', '2026-10-19'],
+      temas: [
+        'Contratos REST e OpenAPI 3',
+        'Segurança JWT e RBAC',
+        'Persistência JPA e Índices',
+        'Testes MockMvc e E2E',
+        'Docker Multi-stage e Compose',
+        'Observabilidade CloudWatch e TLS',
+      ],
+      datasAv: ['2026-08-31', '2026-09-29', '2026-10-26'],
+      specs: specsT4,
+    },
+    {
+      disciplinaTurmaId: 8,
+      professorId: 4,
+      periodoId: 2,
+      prefixo: 'Automação IoT',
+      datasAulas: ['2026-08-11', '2026-08-25', '2026-09-15', '2026-09-29', '2026-10-06', '2026-10-20'],
+      temas: [
+        'Arquitetura de CLPs e Sensores',
+        'Protocolo MQTT e Gateways',
+        'Leitura de Telemetria em Sala',
+        'Detecção de Anomalias Térmicas',
+        'Dashboards Operacionais Tempo Real',
+        'Integração Nuvem AWS e Alarmes',
+      ],
+      datasAv: ['2026-08-28', '2026-09-30', '2026-10-27'],
+      specs: specsT5,
+    },
+  ]
+
+  const aulas = []
+  const frequencias = []
+  const avaliacoes = []
+  const alunoAvaliacoes = []
+  let nextAulaId = 1
+  let nextFreqId = 1
+  let nextAvId = 1
+  let nextNotaId = 1
+
+  const avTipos = [
+    { sufixo: 'Prova Diagnóstica', tipo: 'PROVA', peso: 2.0 },
+    { sufixo: 'Trabalho Prático', tipo: 'TRABALHO', peso: 1.5 },
+    { sufixo: 'Projeto Integrador', tipo: 'PROJETO', peso: 2.5 },
+  ]
+
+  for (const cfg of turmasPlanosAula) {
+    const aulasTurma = cfg.temas.map((tema, i) => {
+      const aula = {
+        id: nextAulaId++,
+        disciplinaTurmaId: cfg.disciplinaTurmaId,
+        professorId: cfg.professorId,
+        dataAula: cfg.datasAulas[i],
+        horarioInicio: '19:00',
+        horarioFim: '20:40',
+        conteudo: tema,
+        status: 'REALIZADA',
+      }
+      aulas.push(aula)
+      return aula
+    })
+
+    const avsTurma = avTipos.map((meta, i) => {
+      const av = {
+        id: nextAvId++,
+        disciplinaTurmaId: cfg.disciplinaTurmaId,
+        professorId: cfg.professorId,
+        periodoId: cfg.periodoId,
+        nomeAvaliacao: `${cfg.prefixo} — ${meta.sufixo}`,
+        tipoAvaliacao: meta.tipo,
+        descricao: `Avaliação continuada do módulo (${meta.tipo.toLowerCase()}).`,
+        dataAvaliacao: cfg.datasAv[i],
+        valorTotal: 10,
+        peso: meta.peso,
+        status: 'CORRIGIDA',
+      }
+      avaliacoes.push(av)
+      return av
+    })
+
+    for (const spec of cfg.specs) {
+      const aluno = alunoByEmail.get(spec.email)
+      aulasTurma.forEach((aula, idx) => {
+        const statusPresenca = spec.presencas[idx]
+        const presente = statusPresenca === 'PRESENTE' || statusPresenca === 'ATRASO'
+        frequencias.push({
+          id: nextFreqId++,
+          aulaId: aula.id,
+          alunoId: aluno.id,
+          statusPresenca,
+          presente,
+          justificativa:
+            statusPresenca === 'FALTA_JUSTIFICADA'
+              ? 'Declaração médica/trabalho entregue'
+              : statusPresenca === 'ATRASO'
+                ? 'Trânsito no trajeto'
+                : '',
+          checklistAula: presente ? ['Participou da aula', 'Realizou exercícios'] : [],
+          observacao: statusPresenca === 'ATRASO' ? 'Chegou 15 min após o início' : '',
+        })
+      })
+
+      avsTurma.forEach((av, idx) => {
+        const nota = spec.notas[idx]
+        alunoAvaliacoes.push({
+          id: nextNotaId++,
+          alunoId: aluno.id,
+          avaliacaoId: av.id,
+          nota,
+          observacao:
+            nota >= 8.0
+              ? 'Ótimo domínio dos conceitos'
+              : nota < 6.0
+                ? 'Necessita revisão dirigida dos fundamentos'
+                : 'Desempenho satisfatório',
+        })
+      })
+    }
+  }
+
+  const aid = (email) => alunoByEmail.get(email).id
+
+  const comentarios = [
+    {
+      id: 1,
+      alunoId: aid('carla@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 1,
+      titulo: 'Excelente evolução na entrega',
+      tipo: 'DESEMPENHO',
+      classificacao: 'POSITIVO',
+      descricao: 'Participou ativamente das revisões e entregou o protótipo React antes do prazo.',
+      checklistItens: ['Compreendeu o conteúdo', 'Demonstrou evolução'],
+      acaoAcompanhamento: 'Incentivar atuação como monitora na turma.',
+      visivelAluno: true,
+      dataComentario: '2026-03-25T20:00:00Z',
+    },
+    {
+      id: 2,
+      alunoId: aid('carla@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 1,
+      titulo: 'Anotação interna sigilosa',
+      tipo: 'SAUDE',
+      classificacao: 'ATENCAO',
+      descricao: 'Relato privado ao docente sobre cansaço pontual (oculto ao aluno pela LGPD).',
+      checklistItens: ['Necessitou de auxílio'],
+      acaoAcompanhamento: 'Acompanhar em confidencialidade.',
+      visivelAluno: false,
+      dataComentario: '2026-04-10T20:00:00Z',
+    },
+    {
+      id: 3,
+      alunoId: aid('elisa@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 1,
+      titulo: 'Queda de engajamento em aulas noturnas',
+      tipo: 'COMPORTAMENTO',
+      classificacao: 'ATENCAO',
+      descricao: 'Apresentou dificuldades na integração assíncrona após duas ausências consecutivas.',
+      checklistItens: ['Demonstrou dispersão', 'Necessitou de auxílio'],
+      acaoAcompanhamento: 'Encaminhar para sessão semanal de tutoria.',
+      visivelAluno: true,
+      dataComentario: '2026-04-15T20:00:00Z',
+    },
+    {
+      id: 4,
+      alunoId: aid('elisa@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 1,
+      titulo: 'Queda progressiva nas avaliações',
+      tipo: 'DESEMPENHO',
+      classificacao: 'NEGATIVO',
+      descricao: 'Nota caiu de 6.8 para 4.9 entre o diagnóstico e o projeto integrador.',
+      checklistItens: ['Apresentou dificuldade persistente'],
+      acaoAcompanhamento: 'Rever roteiro de exercícios práticos.',
+      visivelAluno: false,
+      dataComentario: '2026-05-22T20:00:00Z',
+    },
+    {
+      id: 5,
+      alunoId: aid('igor@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 1,
+      titulo: 'Faltas recorrentes e desmotivação',
+      tipo: 'COMPORTAMENTO',
+      classificacao: 'NEGATIVO',
+      descricao: 'Ausência superior a 50% das aulas e entregas incompletas.',
+      checklistItens: ['Baixa participação'],
+      acaoAcompanhamento: 'Convocar conversa de acolhimento pedagógico urgente.',
+      visivelAluno: true,
+      dataComentario: '2026-03-28T20:00:00Z',
+    },
+    {
+      id: 6,
+      alunoId: aid('igor@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 1,
+      titulo: 'Observação médica confidencial',
+      tipo: 'SAUDE',
+      classificacao: 'ATENCAO',
+      descricao: 'Acompanhamento de saúde em curso informado à coordenação pedagógica.',
+      checklistItens: ['Necessitou de auxílio'],
+      acaoAcompanhamento: 'Flexibilizar prazos mediante atestado.',
+      visivelAluno: false,
+      dataComentario: '2026-05-14T20:00:00Z',
+    },
+    {
+      id: 7,
+      alunoId: aid('helena@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 1,
+      titulo: 'Oscilação em entregas práticas',
+      tipo: 'DESEMPENHO',
+      classificacao: 'ATENCAO',
+      descricao: 'Bom entendimento teórico, porém atrasou entrega de testes unitários.',
+      checklistItens: ['Demonstrou oscilação'],
+      acaoAcompanhamento: 'Acompanhar checklist semanal de tarefas.',
+      visivelAluno: true,
+      dataComentario: '2026-04-22T20:00:00Z',
+    },
+    {
+      id: 8,
+      alunoId: aid('lucas@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 1,
+      titulo: 'Atrasos frequentes no horário de entrada',
+      tipo: 'COMPORTAMENTO',
+      classificacao: 'ATENCAO',
+      descricao: 'Chegou após o início em duas aulas seguidas.',
+      checklistItens: ['Pontualidade em atenção'],
+      acaoAcompanhamento: 'Orientar sobre organização pré-aula.',
+      visivelAluno: true,
+      dataComentario: '2026-03-24T20:00:00Z',
+    },
+    {
+      id: 9,
+      alunoId: aid('caio@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 1,
+      titulo: 'Queda de rendimento na reta final',
+      tipo: 'DESEMPENHO',
+      classificacao: 'NEGATIVO',
+      descricao: 'Oscilou após abril e precisa reforçar consumo de APIs REST.',
+      checklistItens: ['Apresentou dificuldade persistente'],
+      acaoAcompanhamento: 'Aplicar roteiro guiado de revisão antes da prova substitutiva.',
+      visivelAluno: true,
+      dataComentario: '2026-05-19T20:00:00Z',
+    },
+    {
+      id: 10,
+      alunoId: aid('nicolas@exemplo.com'),
+      professorId: 2,
+      disciplinaTurmaId: 2,
+      titulo: 'Queda acentuada em SQL e Flyway',
+      tipo: 'DESEMPENHO',
+      classificacao: 'NEGATIVO',
+      descricao: 'Dificuldade em relacionamentos N:N e consultas de agregação.',
+      checklistItens: ['Apresentou dificuldade persistente'],
+      acaoAcompanhamento: 'Aplicar lista guiada de 3FN e JOINs.',
+      visivelAluno: true,
+      dataComentario: '2026-04-26T20:00:00Z',
+    },
+    {
+      id: 11,
+      alunoId: aid('nicolas@exemplo.com'),
+      professorId: 2,
+      disciplinaTurmaId: 2,
+      titulo: 'Desengajamento social em atividades em dupla',
+      tipo: 'SOCIAL',
+      classificacao: 'ATENCAO',
+      descricao: 'Evitou participação nos laboratórios em grupo nas últimas duas semanas.',
+      checklistItens: ['Baixa interação em equipe'],
+      acaoAcompanhamento: 'Integrar em grupo acolhedor na próxima prática.',
+      visivelAluno: false,
+      dataComentario: '2026-05-16T20:00:00Z',
+    },
+    {
+      id: 12,
+      alunoId: aid('pedro@exemplo.com'),
+      professorId: 2,
+      disciplinaTurmaId: 2,
+      titulo: 'Risco elevado de reprovação por falta',
+      tipo: 'COMPORTAMENTO',
+      classificacao: 'NEGATIVO',
+      descricao: 'Faltou 4 das 6 aulas registradas e obteve queda nas notas.',
+      checklistItens: ['Risco de evasão'],
+      acaoAcompanhamento: 'Contato ativo imediato e plano de recuperação intensivo.',
+      visivelAluno: true,
+      dataComentario: '2026-03-29T20:00:00Z',
+    },
+    {
+      id: 13,
+      alunoId: aid('pedro@exemplo.com'),
+      professorId: 2,
+      disciplinaTurmaId: 2,
+      titulo: 'Atendimento psicopedagógico sigiloso',
+      tipo: 'SAUDE',
+      classificacao: 'ATENCAO',
+      descricao: 'Registro restrito ao docente para suporte emocional.',
+      checklistItens: ['Apoio individualizado'],
+      acaoAcompanhamento: 'Manter sigilo LGPD e acompanhamento.',
+      visivelAluno: false,
+      dataComentario: '2026-05-11T20:00:00Z',
+    },
+    {
+      id: 14,
+      alunoId: aid('thiago@exemplo.com'),
+      professorId: 2,
+      disciplinaTurmaId: 2,
+      titulo: 'Dificuldade na transição de modelos para PostgreSQL',
+      tipo: 'DESEMPENHO',
+      classificacao: 'ATENCAO',
+      descricao: 'Média caiu para abaixo de 6.0 na terceira avaliação.',
+      checklistItens: ['Necessitou de auxílio'],
+      acaoAcompanhamento: 'Reforçar prática em aula de revisão.',
+      visivelAluno: true,
+      dataComentario: '2026-05-24T20:00:00Z',
+    },
+    {
+      id: 15,
+      alunoId: aid('mariana@exemplo.com'),
+      professorId: 2,
+      disciplinaTurmaId: 2,
+      titulo: 'Desempenho exemplar em Cloud e Banco',
+      tipo: 'DESEMPENHO',
+      classificacao: 'POSITIVO',
+      descricao: 'Auxiliou colegas na configuração de Docker Compose e obteve 9.8 no projeto.',
+      checklistItens: ['Compreendeu o conteúdo', 'Liderança técnica'],
+      acaoAcompanhamento: 'Convidar para apresentar estudo de caso na mostra.',
+      visivelAluno: true,
+      dataComentario: '2026-05-25T20:00:00Z',
+    },
+    {
+      id: 16,
+      alunoId: aid('amanda.silva@exemplo.com'),
+      professorId: 3,
+      disciplinaTurmaId: 5,
+      titulo: 'Destaque em modelagem estatística',
+      tipo: 'DESEMPENHO',
+      classificacao: 'POSITIVO',
+      descricao: 'Construiu notebook de regressão linear OLS com documentação exemplar.',
+      checklistItens: ['Compreendeu o conteúdo', 'Liderança técnica'],
+      acaoAcompanhamento: 'Indicar para iniciação científica aplicada.',
+      visivelAluno: true,
+      dataComentario: '2026-04-25T20:00:00Z',
+    },
+    {
+      id: 17,
+      alunoId: aid('danilo.cruz@exemplo.com'),
+      professorId: 3,
+      disciplinaTurmaId: 5,
+      titulo: 'Dificuldade progressiva em regressão e pipelines',
+      tipo: 'DESEMPENHO',
+      classificacao: 'NEGATIVO',
+      descricao: 'Ausências em abril impactaram o projeto prático de ETL.',
+      checklistItens: ['Apresentou dificuldade persistente'],
+      acaoAcompanhamento: 'Agendar plantão de estatística básica.',
+      visivelAluno: true,
+      dataComentario: '2026-04-28T20:00:00Z',
+    },
+    {
+      id: 18,
+      alunoId: aid('fernando.dias@exemplo.com'),
+      professorId: 3,
+      disciplinaTurmaId: 5,
+      titulo: 'Baixa assiduidade em ciência de dados',
+      tipo: 'COMPORTAMENTO',
+      classificacao: 'NEGATIVO',
+      descricao: 'Frequência crítica (33%) com necessidade de contato familiar.',
+      checklistItens: ['Risco de evasão'],
+      acaoAcompanhamento: 'Acionar coordenação e abrir plano intensivo.',
+      visivelAluno: true,
+      dataComentario: '2026-05-18T20:00:00Z',
+    },
+    {
+      id: 19,
+      alunoId: aid('isabela.farias@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 7,
+      titulo: 'Excelência em arquitetura REST e testes',
+      tipo: 'DESEMPENHO',
+      classificacao: 'POSITIVO',
+      descricao: 'Implementou suíte MockMvc completa e ajudou o time no CI.',
+      checklistItens: ['Compreendeu o conteúdo', 'Demonstrou evolução'],
+      acaoAcompanhamento: 'Manter papel de referência técnica na turma.',
+      visivelAluno: true,
+      dataComentario: '2026-09-20T20:00:00Z',
+    },
+    {
+      id: 20,
+      alunoId: aid('larissa.brito@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 7,
+      titulo: 'Oscilação entre módulos no 2º semestre',
+      tipo: 'DESEMPENHO',
+      classificacao: 'ATENCAO',
+      descricao: 'Bom desempenho em agosto, queda pontual em setembro após faltas.',
+      checklistItens: ['Demonstrou oscilação'],
+      acaoAcompanhamento: 'Revisar integração JPA e validações RFC 7807.',
+      visivelAluno: true,
+      dataComentario: '2026-09-29T20:00:00Z',
+    },
+    {
+      id: 21,
+      alunoId: aid('matheus.prado@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 7,
+      titulo: 'Absenteísmo em microsserviços',
+      tipo: 'COMPORTAMENTO',
+      classificacao: 'NEGATIVO',
+      descricao: 'Perdeu laboratórios de Docker e segurança JWT.',
+      checklistItens: ['Baixa participação', 'Risco de evasão'],
+      acaoAcompanhamento: 'Tutoria semanal obrigatória em outubro.',
+      visivelAluno: true,
+      dataComentario: '2026-10-12T20:00:00Z',
+    },
+    {
+      id: 22,
+      alunoId: aid('sofia.martins@exemplo.com'),
+      professorId: 4,
+      disciplinaTurmaId: 8,
+      titulo: 'Atenção na programação de CLPs',
+      tipo: 'DESEMPENHO',
+      classificacao: 'ATENCAO',
+      descricao: 'Precisa reforçar lógica ladder e leitura de sensores analógicos.',
+      checklistItens: ['Necessitou de auxílio'],
+      acaoAcompanhamento: 'Prática supervisionada no laboratório de automação.',
+      visivelAluno: true,
+      dataComentario: '2026-09-18T20:00:00Z',
+    },
+    {
+      id: 23,
+      alunoId: aid('tiago.freitas@exemplo.com'),
+      professorId: 4,
+      disciplinaTurmaId: 8,
+      titulo: 'Risco alto em telemetria industrial',
+      tipo: 'COMPORTAMENTO',
+      classificacao: 'NEGATIVO',
+      descricao: 'Frequência abaixo de 50% e entregas atrasadas em outubro.',
+      checklistItens: ['Baixa participação'],
+      acaoAcompanhamento: 'Plano imediato de reposição prática no laboratório.',
+      visivelAluno: true,
+      dataComentario: '2026-10-21T20:00:00Z',
+    },
+  ]
+
+  const planos = [
+    {
+      id: 1,
+      alunoId: aid('elisa@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 1,
+      dificuldade: 'Dificuldade em integração assíncrona',
+      objetivo: 'Atingir média >= 7.0 e frequência >= 75%',
+      acaoProposta: 'Exercícios guiados de fetch/hooks e monitoria às terças',
+      dataInicio: '2026-05-19',
+      prazo: '2026-06-30',
+      status: 'EM_ACOMPANHAMENTO',
+      resultado: 'Participou da primeira tutoria',
+    },
+    {
+      id: 2,
+      alunoId: aid('igor@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 1,
+      dificuldade: 'Absenteísmo elevado (33%) e queda nas notas',
+      objetivo: 'Elevar presença acima de 75% e recuperar conteúdo base',
+      acaoProposta: 'Plano intensivo de reposição prática e contato semanal',
+      dataInicio: '2026-05-10',
+      prazo: '2026-06-30',
+      status: 'PENDENTE',
+      resultado: '',
+    },
+    {
+      id: 3,
+      alunoId: aid('caio@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 1,
+      dificuldade: 'Queda de notas no módulo REST',
+      objetivo: 'Estabilizar nota >= 6.5 até o fechamento',
+      acaoProposta: 'Lista dirigida de consumo de APIs e revisão semanal',
+      dataInicio: '2026-05-20',
+      prazo: '2026-06-28',
+      status: 'EM_ACOMPANHAMENTO',
+      resultado: 'Entregou 1ª atividade complementar',
+    },
+    {
+      id: 4,
+      alunoId: aid('nicolas@exemplo.com'),
+      professorId: 2,
+      disciplinaTurmaId: 2,
+      dificuldade: 'Queda contínua em modelagem 3FN e SQL',
+      objetivo: 'Estabilizar nota >= 6.5 na etapa final',
+      acaoProposta: 'Bateria guiada de exercícios PostgreSQL no pgAdmin',
+      dataInicio: '2026-05-12',
+      prazo: '2026-06-28',
+      status: 'EM_ACOMPANHAMENTO',
+      resultado: 'Concluiu 2 de 4 listas práticas',
+    },
+    {
+      id: 5,
+      alunoId: aid('pedro@exemplo.com'),
+      professorId: 2,
+      disciplinaTurmaId: 2,
+      dificuldade: 'Desengajamento progressivo e faltas seguidas',
+      objetivo: 'Evitar evasão e retomar entregas práticas',
+      acaoProposta: 'Atendimento individual semanal e metas curtas por sprint',
+      dataInicio: '2026-05-08',
+      prazo: '2026-06-25',
+      status: 'PENDENTE',
+      resultado: '',
+    },
+    {
+      id: 6,
+      alunoId: aid('danilo.cruz@exemplo.com'),
+      professorId: 3,
+      disciplinaTurmaId: 5,
+      dificuldade: 'Queda em estatística aplicada e ETL',
+      objetivo: 'Recuperar frequência >= 75% e média >= 6.5',
+      acaoProposta: 'Plantão semanal de análise exploratória e validação',
+      dataInicio: '2026-05-15',
+      prazo: '2026-06-30',
+      status: 'EM_ACOMPANHAMENTO',
+      resultado: 'Realizou revisão dos notebooks',
+    },
+    {
+      id: 7,
+      alunoId: aid('matheus.prado@exemplo.com'),
+      professorId: 1,
+      disciplinaTurmaId: 7,
+      dificuldade: 'Faltas recorrentes em Microsserviços',
+      objetivo: 'Retomar entregas Docker e APIs REST',
+      acaoProposta: 'Acompanhamento semanal com checklist prático',
+      dataInicio: '2026-10-14',
+      prazo: '2026-11-30',
+      status: 'PENDENTE',
+      resultado: '',
+    },
+    {
+      id: 8,
+      alunoId: aid('tiago.freitas@exemplo.com'),
+      professorId: 4,
+      disciplinaTurmaId: 8,
+      dificuldade: 'Absenteísmo em Automação IoT',
+      objetivo: 'Elevar presença e concluir práticas de sensores',
+      acaoProposta: 'Sessões práticas em bancada de laboratório',
+      dataInicio: '2026-10-22',
+      prazo: '2026-11-30',
+      status: 'PENDENTE',
+      resultado: '',
+    },
+  ]
+
   return {
     nextIds: {
-      aula: 6,
-      frequencia: 21,
-      avaliacao: 4,
-      alunoAvaliacao: 13,
-      comentario: 4,
-      plano: 2,
+      aula: nextAulaId,
+      frequencia: nextFreqId,
+      avaliacao: nextAvId,
+      alunoAvaliacao: nextNotaId,
+      comentario: comentarios.length + 1,
+      plano: planos.length + 1,
     },
-    usuarios: [
-      { id: 1, email: 'ana@exemplo.com', senha: '123456', cargo: 'Professor', ativo: true, professorId: 1, alunoId: null, nomeCompleto: 'Ana Martins' },
-      { id: 2, email: 'bruno@exemplo.com', senha: '123456', cargo: 'Professor', ativo: true, professorId: 2, alunoId: null, nomeCompleto: 'Bruno Almeida' },
-      { id: 3, email: 'carla@exemplo.com', senha: '123456', cargo: 'Aluno', ativo: true, professorId: null, alunoId: 1, nomeCompleto: 'Carla Souza' },
-      { id: 4, email: 'diego@exemplo.com', senha: '123456', cargo: 'Aluno', ativo: true, professorId: null, alunoId: 2, nomeCompleto: 'Diego Lima' },
-      { id: 5, email: 'elisa@exemplo.com', senha: '123456', cargo: 'Aluno', ativo: true, professorId: null, alunoId: 3, nomeCompleto: 'Elisa Costa' },
-      { id: 6, email: 'felipe@exemplo.com', senha: '123456', cargo: 'Aluno', ativo: true, professorId: null, alunoId: 4, nomeCompleto: 'Felipe Rocha' },
-    ],
-    professores: [
-      { id: 1, usuarioId: 1, nomeCompleto: 'Ana Martins', formacao: 'Mestrado em Computação' },
-      { id: 2, usuarioId: 2, nomeCompleto: 'Bruno Almeida', formacao: 'Desenvolvimento Web' },
-    ],
-    alunos: [
-      { id: 1, usuarioId: 3, nomeCompleto: 'Carla Souza', matriculaEscolar: '2026001', dataIngresso: '2026-02-02', dataNascimento: '2004-05-12' },
-      { id: 2, usuarioId: 4, nomeCompleto: 'Diego Lima', matriculaEscolar: '2026002', dataIngresso: '2026-02-02', dataNascimento: '2003-09-21' },
-      { id: 3, usuarioId: 5, nomeCompleto: 'Elisa Costa', matriculaEscolar: '2026003', dataIngresso: '2026-02-02', dataNascimento: '2004-11-03' },
-      { id: 4, usuarioId: 6, nomeCompleto: 'Felipe Rocha', matriculaEscolar: '2026004', dataIngresso: '2026-02-02', dataNascimento: '2002-08-18' },
-    ],
-    periodos: [
-      { id: 1, nomePeriodo: '1º Semestre', anoLetivo: 2026, dataInicio: '2026-02-02', dataFim: '2026-07-10' },
-      { id: 2, nomePeriodo: '2º Semestre', anoLetivo: 2026, dataInicio: '2026-08-03', dataFim: '2026-12-18' },
-    ],
-    cursos: [
-      {
-        id: 1,
-        nome: 'Tecnologia em Sistemas para Internet',
-        descricao: 'Formação voltada ao desenvolvimento web full stack, banco de dados e arquitetura em nuvem.',
-        cargaHoraria: 2000,
-        status: 'ATIVO',
-      },
-      {
-        id: 2,
-        nome: 'Análise e Desenvolvimento de Sistemas',
-        descricao: 'Projeto, implementação, testes e evolução de sistemas corporativos e APIs REST.',
-        cargaHoraria: 2400,
-        status: 'ATIVO',
-      },
-    ],
-    turmas: [
-      { id: 1, cursoId: 1, periodoId: 1, nomeTurma: 'TSI-2026-A', turno: 'NOITE' },
-      { id: 2, cursoId: 2, periodoId: 2, nomeTurma: 'ADS-2026-B', turno: 'NOITE' },
-    ],
-    disciplinas: [
-      { id: 1, nome: 'Banco de Dados', descricao: 'Modelagem relacional, normalização e SQL avançado.', cargaHoraria: 80 },
-      { id: 2, nome: 'Desenvolvimento Web', descricao: 'Interfaces modernas com HTML, CSS, JavaScript e React.', cargaHoraria: 80 },
-      { id: 3, nome: 'Engenharia de Software', descricao: 'Requisitos, UML, testes automatizados e entrega contínua.', cargaHoraria: 60 },
-    ],
-    disciplinasTurma: [
-      { id: 1, disciplinaId: 1, turmaId: 1 },
-      { id: 2, disciplinaId: 2, turmaId: 1 },
-      { id: 3, disciplinaId: 3, turmaId: 2 },
-    ],
-    professorDisciplinasTurma: [
-      { professorId: 1, disciplinaTurmaId: 1 },
-      { professorId: 2, disciplinaTurmaId: 2 },
-      { professorId: 1, disciplinaTurmaId: 3 },
-    ],
-    matriculas: [
-      { id: 1, alunoId: 1, turmaId: 1, dataMatricula: '2026-02-02', status: 'ATIVA' },
-      { id: 2, alunoId: 2, turmaId: 1, dataMatricula: '2026-02-02', status: 'ATIVA' },
-      { id: 3, alunoId: 3, turmaId: 1, dataMatricula: '2026-02-02', status: 'ATIVA' },
-      { id: 4, alunoId: 4, turmaId: 1, dataMatricula: '2026-02-02', status: 'ATIVA' },
-      { id: 5, alunoId: 1, turmaId: 2, dataMatricula: '2026-08-03', status: 'ATIVA' },
-      { id: 6, alunoId: 2, turmaId: 2, dataMatricula: '2026-08-03', status: 'ATIVA' },
-    ],
-    aulas: [
-      { id: 1, disciplinaTurmaId: 1, professorId: 1, dataAula: '2026-03-02', horarioInicio: '19:00', horarioFim: '20:40', conteudo: 'Modelagem relacional', status: 'REALIZADA' },
-      { id: 2, disciplinaTurmaId: 1, professorId: 1, dataAula: '2026-03-09', horarioInicio: '19:00', horarioFim: '20:40', conteudo: 'Chaves primárias e estrangeiras', status: 'REALIZADA' },
-      { id: 3, disciplinaTurmaId: 1, professorId: 1, dataAula: '2026-03-16', horarioInicio: '19:00', horarioFim: '20:40', conteudo: 'Consultas SQL', status: 'REALIZADA' },
-      { id: 4, disciplinaTurmaId: 2, professorId: 2, dataAula: '2026-03-03', horarioInicio: '19:00', horarioFim: '20:40', conteudo: 'HTML e CSS', status: 'REALIZADA' },
-      { id: 5, disciplinaTurmaId: 2, professorId: 2, dataAula: '2026-03-10', horarioInicio: '19:00', horarioFim: '20:40', conteudo: 'JavaScript e DOM', status: 'REALIZADA' },
-    ],
-    frequencias: [
-      { id: 1, aulaId: 1, alunoId: 1, statusPresenca: 'PRESENTE', presente: true, justificativa: '', checklistAula: ['Participou da aula', 'Realizou as atividades propostas'], observacao: '' },
-      { id: 2, aulaId: 1, alunoId: 2, statusPresenca: 'PRESENTE', presente: true, justificativa: '', checklistAula: ['Participou da aula'], observacao: '' },
-      { id: 3, aulaId: 1, alunoId: 3, statusPresenca: 'PRESENTE', presente: true, justificativa: '', checklistAula: ['Participou da aula', 'Entregou atividade solicitada'], observacao: '' },
-      { id: 4, aulaId: 1, alunoId: 4, statusPresenca: 'AUSENTE', presente: false, justificativa: 'Ausência não justificada', checklistAula: ['Apresentou dificuldade'], observacao: '' },
-      { id: 5, aulaId: 2, alunoId: 1, statusPresenca: 'PRESENTE', presente: true, justificativa: '', checklistAula: ['Participou da aula'], observacao: '' },
-      { id: 6, aulaId: 2, alunoId: 2, statusPresenca: 'FALTA_JUSTIFICADA', presente: false, justificativa: 'Atestado médico', checklistAula: [], observacao: '' },
-      { id: 7, aulaId: 2, alunoId: 3, statusPresenca: 'PRESENTE', presente: true, justificativa: '', checklistAula: ['Participou em grupo'], observacao: '' },
-      { id: 8, aulaId: 2, alunoId: 4, statusPresenca: 'ATRASO', presente: true, justificativa: '', checklistAula: ['Participou da aula'], observacao: 'Chegou 15 min após início' },
-      { id: 9, aulaId: 3, alunoId: 1, statusPresenca: 'PRESENTE', presente: true, justificativa: '', checklistAula: ['Entregou atividade solicitada'], observacao: '' },
-      { id: 10, aulaId: 3, alunoId: 2, statusPresenca: 'AUSENTE', presente: false, justificativa: '', checklistAula: ['Necessitou de acompanhamento'], observacao: '' },
-      { id: 11, aulaId: 3, alunoId: 3, statusPresenca: 'FALTA_JUSTIFICADA', presente: false, justificativa: 'Compromisso institucional', checklistAula: [], observacao: '' },
-      { id: 12, aulaId: 3, alunoId: 4, statusPresenca: 'AUSENTE', presente: false, justificativa: '', checklistAula: ['Apresentou dificuldade'], observacao: '' },
-      { id: 13, aulaId: 4, alunoId: 1, statusPresenca: 'PRESENTE', presente: true, justificativa: '', checklistAula: ['Participou da aula'], observacao: '' },
-      { id: 14, aulaId: 4, alunoId: 2, statusPresenca: 'PRESENTE', presente: true, justificativa: '', checklistAula: ['Participou da aula'], observacao: '' },
-      { id: 15, aulaId: 4, alunoId: 3, statusPresenca: 'PRESENTE', presente: true, justificativa: '', checklistAula: ['Entregou atividade solicitada'], observacao: '' },
-      { id: 16, aulaId: 4, alunoId: 4, statusPresenca: 'PRESENTE', presente: true, justificativa: '', checklistAula: ['Participou da aula'], observacao: '' },
-      { id: 17, aulaId: 5, alunoId: 1, statusPresenca: 'PRESENTE', presente: true, justificativa: '', checklistAula: ['Realizou as atividades propostas'], observacao: '' },
-      { id: 18, aulaId: 5, alunoId: 2, statusPresenca: 'PRESENTE', presente: true, justificativa: '', checklistAula: ['Participou da aula'], observacao: '' },
-      { id: 19, aulaId: 5, alunoId: 3, statusPresenca: 'FALTA_JUSTIFICADA', presente: false, justificativa: 'Compromisso', checklistAula: [], observacao: '' },
-      { id: 20, aulaId: 5, alunoId: 4, statusPresenca: 'AUSENTE', presente: false, justificativa: '', checklistAula: ['Apresentou dificuldade'], observacao: '' },
-    ],
-    avaliacoes: [
-      { id: 1, disciplinaTurmaId: 1, professorId: 1, periodoId: 1, nomeAvaliacao: 'Prova 1 - Banco de Dados', tipoAvaliacao: 'PROVA', descricao: 'Modelagem ER, normalização e DDL.', dataAvaliacao: '2026-03-20', valorTotal: 10, peso: 1, status: 'CORRIGIDA' },
-      { id: 2, disciplinaTurmaId: 1, professorId: 1, periodoId: 1, nomeAvaliacao: 'Trabalho SQL', tipoAvaliacao: 'TRABALHO', descricao: 'Consultas JOIN e agregações.', dataAvaliacao: '2026-04-24', valorTotal: 10, peso: 1, status: 'REALIZADA' },
-      { id: 3, disciplinaTurmaId: 2, professorId: 2, periodoId: 1, nomeAvaliacao: 'Projeto Web', tipoAvaliacao: 'PROJETO', descricao: 'Aplicação responsiva em React.', dataAvaliacao: '2026-05-15', valorTotal: 10, peso: 2, status: 'CORRIGIDA' },
-    ],
-    alunoAvaliacoes: [
-      { id: 1, alunoId: 1, avaliacaoId: 1, nota: 8.5, observacao: 'Ótima modelagem.' },
-      { id: 2, alunoId: 2, avaliacaoId: 1, nota: 6.5, observacao: 'Revisar chaves compostas.' },
-      { id: 3, alunoId: 3, avaliacaoId: 1, nota: 9.0, observacao: '' },
-      { id: 4, alunoId: 4, avaliacaoId: 1, nota: 5.5, observacao: 'Necessita reforço em cardinalidade.' },
-      { id: 5, alunoId: 1, avaliacaoId: 2, nota: 9.0, observacao: '' },
-      { id: 6, alunoId: 2, avaliacaoId: 2, nota: 7.0, observacao: '' },
-      { id: 7, alunoId: 3, avaliacaoId: 2, nota: 8.5, observacao: '' },
-      { id: 8, alunoId: 4, avaliacaoId: 2, nota: 6.0, observacao: '' },
-      { id: 9, alunoId: 1, avaliacaoId: 3, nota: 8.0, observacao: 'Boa estruturação de componentes.' },
-      { id: 10, alunoId: 2, avaliacaoId: 3, nota: 7.5, observacao: '' },
-      { id: 11, alunoId: 3, avaliacaoId: 3, nota: 9.5, observacao: 'Destaque na apresentação.' },
-      { id: 12, alunoId: 4, avaliacaoId: 3, nota: 6.5, observacao: '' },
-    ],
-    comentarios: [
-      {
-        id: 1,
-        alunoId: 2,
-        professorId: 1,
-        disciplinaTurmaId: 1,
-        titulo: 'Prática de consultas SQL',
-        tipo: 'DESEMPENHO',
-        classificacao: 'ATENCAO',
-        descricao: 'Precisa praticar junções e subconsultas SQL.',
-        checklistItens: ['Necessitou de auxílio', 'Apresentou dificuldade'],
-        acaoAcompanhamento: 'Resolver lista guiada de exercícios até a próxima semana.',
-        visivelAluno: true,
-        dataComentario: '2026-03-18T14:20:00Z',
-      },
-      {
-        id: 2,
-        alunoId: 3,
-        professorId: 2,
-        disciplinaTurmaId: 2,
-        titulo: 'Destaque no projeto web',
-        tipo: 'DESEMPENHO',
-        classificacao: 'POSITIVO',
-        descricao: 'Excelente autonomia e organização de componentes React.',
-        checklistItens: ['Realizou atividades sozinho', 'Desenvolveu habilidade esperada'],
-        acaoAcompanhamento: '',
-        visivelAluno: true,
-        dataComentario: '2026-03-20T16:10:00Z',
-      },
-      {
-        id: 3,
-        alunoId: 1,
-        professorId: 1,
-        disciplinaTurmaId: 1,
-        titulo: 'Observação interna de bem-estar',
-        tipo: 'SAUDE',
-        classificacao: 'NEUTRO',
-        descricao: 'Relatou cansaço extremo por turno noturno; acompanhar carga.',
-        checklistItens: [],
-        acaoAcompanhamento: 'Conversa de acolhimento com docente responsável.',
-        visivelAluno: false,
-        dataComentario: '2026-03-21T19:00:00Z',
-      },
-    ],
-    planos: [
-      {
-        id: 1,
-        alunoId: 4,
-        professorId: 1,
-        disciplinaTurmaId: 1,
-        dificuldade: 'Baixa frequência e dificuldade em modelagem relacional',
-        objetivo: 'Elevar presença acima de 75% e consolidar normalização até 3FN',
-        acaoProposta: 'Atendimento em monitoria semanal e entrega de dois estudos dirigidos.',
-        dataInicio: '2026-03-18',
-        prazo: '2026-04-30',
-        status: 'EM_ACOMPANHAMENTO',
-        resultado: 'Participou da primeira monitoria.',
-      },
-    ],
+    usuarios,
+    professores,
+    alunos,
+    periodos,
+    cursos,
+    turmas,
+    disciplinas,
+    disciplinasTurma,
+    professorDisciplinasTurma,
+    matriculas,
+    aulas,
+    frequencias,
+    avaliacoes,
+    alunoAvaliacoes,
+    comentarios,
+    planos,
   }
 }
 
