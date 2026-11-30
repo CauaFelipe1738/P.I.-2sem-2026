@@ -1163,6 +1163,7 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
     const resumoPorTurma = []
     const alunosEmRisco = []
 
+    const perfisBase = []
     for (const turma of turmasFiltradas) {
       const curso = db.cursos.find((c) => c.id === turma.cursoId)
       const dtIds = new Set(db.disciplinasTurma.filter((dt) => dt.turmaId === turma.id).map((dt) => dt.id))
@@ -1185,49 +1186,43 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
 
       for (const aid of alunoIds) {
         const aluno = db.alunos.find((a) => a.id === aid)
-        const taxaAluno = calcularTaxaFrequencia(freqsTurma.filter((f) => f.alunoId === aid))
+        const fAluno = freqsTurma.filter((f) => f.alunoId === aid)
+        const taxaAluno = calcularTaxaFrequencia(fAluno)
+        const atrasosAluno = fAluno.filter((f) => f.statusPresenca === 'ATRASO').length
         if (taxaAluno !== null) {
           comFreq += 1
           if (taxaAluno < CORTE_PRESENCA_PERCENTUAL) abaixo75 += 1
         }
-        const mediaAluno = calcularMediaPonderada(notasTurma.filter((n) => n.alunoId === aid))
+        const nAluno = notasTurma.filter((n) => n.alunoId === aid)
+        const mediaAluno = calcularMediaPonderada(nAluno)
+        const notasCronologicas = nAluno
+          .filter((n) => n.nota !== null && n.nota !== undefined && Number(avMap.get(n.avaliacaoId)?.valorTotal) > 0)
+          .sort((a, b) => {
+            const avA = avMap.get(a.avaliacaoId)
+            const avB = avMap.get(b.avaliacaoId)
+            return String(avA.dataAvaliacao).localeCompare(String(avB.dataAvaliacao)) || a.avaliacaoId - b.avaliacaoId
+          })
+          .map((n) => (Number(n.nota) / Number(avMap.get(n.avaliacaoId).valorTotal)) * 10)
         if (taxaAluno !== null && mediaAluno !== null) {
           pearsonX.push(taxaAluno)
           pearsonY.push(mediaAluno)
         }
-        const occ = db.comentarios.filter(
-          (c) =>
-            c.alunoId === aid &&
-            (c.disciplinaTurmaId === null || dtIds.has(c.disciplinaTurmaId)) &&
-            (c.classificacao === 'ATENCAO' || c.classificacao === 'NEGATIVO'),
-        ).length
+        const coms = db.comentarios.filter(
+          (c) => c.alunoId === aid && (c.disciplinaTurmaId === null || dtIds.has(c.disciplinaTurmaId)),
+        )
+        const occ = coms.filter((c) => c.classificacao === 'ATENCAO' || c.classificacao === 'NEGATIVO').length
+        const pos = coms.filter((c) => c.classificacao === 'POSITIVO').length
 
-        const fatores = []
-        let freqPts = 0
-        let notaPts = 0
-        if (taxaAluno !== null && taxaAluno < CORTE_PRESENCA_PERCENTUAL) {
-          freqPts = Math.min(50, Math.round((CORTE_PRESENCA_PERCENTUAL - taxaAluno) * 1.5) + (taxaAluno < 65 ? 10 : 0))
-          fatores.push(`Frequência em ${taxaAluno}% (abaixo do corte de ${CORTE_PRESENCA_PERCENTUAL}%)`)
-        }
-        if (mediaAluno !== null && mediaAluno < 7.0) {
-          notaPts = Math.min(35, Math.round((7.0 - mediaAluno) * 10.0) + (mediaAluno < 6.0 ? 5 : 0))
-          fatores.push(`Média ponderada ${mediaAluno < 6.0 ? 'crítica (< 6.0)' : 'abaixo de 7.0'}: ${mediaAluno}`)
-        }
-        const obsPts = Math.min(15, Math.round(occ * 7.5))
-        if (occ > 0) fatores.push(`${occ} registro(s) pedagógico(s) de atenção/negativo`)
-
-        const riskScore = Math.min(100, freqPts + notaPts + obsPts)
-        const nivelRisco = riskScore >= 55 ? 'ALTO' : riskScore >= 25 ? 'MEDIO' : 'BAIXO'
-        alunosEmRisco.push({
+        perfisBase.push({
           alunoId: aid,
           alunoNome: aluno?.nomeCompleto || `Aluno #${aid}`,
           turmaNome: turma.nomeTurma,
           taxaFrequencia: taxaAluno,
           mediaPonderada: mediaAluno,
           ocorrenciasAtencao: occ,
-          riskScore,
-          nivelRisco,
-          fatores,
+          ocorrenciasPositivas: pos,
+          totalAtrasos: atrasosAluno,
+          notasCronologicas,
         })
       }
 
@@ -1246,6 +1241,7 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
     }
 
     let correlacaoFrequenciaNota = null
+    let regressaoLinear = null
     if (pearsonX.length >= 2) {
       const mx = pearsonX.reduce((s, v) => s + v, 0) / pearsonX.length
       const my = pearsonY.reduce((s, v) => s + v, 0) / pearsonY.length
@@ -1262,6 +1258,94 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
       if (dx2 > 0 && dy2 > 0) {
         correlacaoFrequenciaNota = Math.round((num / Math.sqrt(dx2 * dy2)) * 100) / 100
       }
+      if (dx2 > 0) {
+        const slopeRaw = num / dx2
+        const interceptRaw = my - slopeRaw * mx
+        const inclinacao = Math.round(slopeRaw * 1000) / 1000
+        const intercepto = Math.round(interceptRaw * 100) / 100
+        const rQuadrado = correlacaoFrequenciaNota !== null ? Math.round(correlacaoFrequenciaNota ** 2 * 100) / 100 : null
+        const sinal = intercepto >= 0 ? ' + ' : ' - '
+        regressaoLinear = {
+          inclinacao,
+          intercepto,
+          rQuadrado,
+          equacao: `nota = ${inclinacao.toFixed(3)} * freq${sinal}${Math.abs(intercepto).toFixed(2)}`,
+        }
+      }
+    }
+
+    for (const p of perfisBase) {
+      const fatores = []
+      let freqPts = 0
+      let notaPts = 0
+      if (p.taxaFrequencia !== null && p.taxaFrequencia < CORTE_PRESENCA_PERCENTUAL) {
+        freqPts = Math.min(50, Math.round((CORTE_PRESENCA_PERCENTUAL - p.taxaFrequencia) * 1.5) + (p.taxaFrequencia < 65 ? 10 : 0))
+        fatores.push(`Frequência em ${p.taxaFrequencia}% (abaixo do corte de ${CORTE_PRESENCA_PERCENTUAL}%)`)
+      }
+      if (p.mediaPonderada !== null && p.mediaPonderada < 7.0) {
+        notaPts = Math.min(35, Math.round((7.0 - p.mediaPonderada) * 10.0) + (p.mediaPonderada < 6.0 ? 5 : 0))
+        fatores.push(`Média ponderada ${p.mediaPonderada < 6.0 ? 'crítica (< 6.0)' : 'abaixo de 7.0'}: ${p.mediaPonderada}`)
+      }
+      const obsPts = Math.min(15, Math.round(p.ocorrenciasAtencao * 7.5))
+      if (p.ocorrenciasAtencao > 0) fatores.push(`${p.ocorrenciasAtencao} registro(s) pedagógico(s) de atenção/negativo`)
+
+      const riskScore = Math.min(100, freqPts + notaPts + obsPts)
+      const nivelRisco = riskScore >= 55 ? 'ALTO' : riskScore >= 25 ? 'MEDIO' : 'BAIXO'
+
+      const regPred =
+        regressaoLinear && p.taxaFrequencia !== null
+          ? Math.max(0, Math.min(10, regressaoLinear.inclinacao * p.taxaFrequencia + regressaoLinear.intercepto))
+          : null
+      const notaBase =
+        p.mediaPonderada !== null && regPred !== null
+          ? 0.6 * p.mediaPonderada + 0.4 * regPred
+          : p.mediaPonderada !== null
+            ? p.mediaPonderada
+            : regPred
+      let notaProjetada = null
+      if (notaBase !== null) {
+        const ajuste = Math.min(0.8, p.ocorrenciasPositivas * 0.35) - Math.min(1.5, p.ocorrenciasAtencao * 0.45)
+        notaProjetada = Math.round(Math.max(0, Math.min(10, notaBase + ajuste)) * 10) / 10
+      }
+
+      const probabilidadeRiscoPercentual = Math.max(1, Math.min(99, Math.round(100 / (1 + Math.exp(-(riskScore - 45) / 14)))))
+      const perfilComportamental =
+        (p.taxaFrequencia !== null && p.taxaFrequencia < CORTE_PRESENCA_PERCENTUAL) || p.ocorrenciasAtencao >= 2
+          ? 'DESENGAJAMENTO_PROGRESSIVO'
+          : (p.taxaFrequencia !== null && p.taxaFrequencia < 85) || p.ocorrenciasAtencao === 1 || p.totalAtrasos >= 2
+            ? 'OSCILANTE'
+            : 'ENGAJADO'
+
+      let tendenciaDesempenho = 'ESTAVEL'
+      if (p.notasCronologicas.length >= 2) {
+        const delta = p.notasCronologicas[p.notasCronologicas.length - 1] - p.notasCronologicas[0]
+        if (delta >= 0.5) tendenciaDesempenho = 'ALTA'
+        else if (delta <= -0.5) tendenciaDesempenho = 'QUEDA'
+      }
+
+      const recomendacaoPedagogica =
+        nivelRisco === 'ALTO'
+          ? 'Abrir plano imediato, contato ativo e tutoria semanal de recuperação.'
+          : nivelRisco === 'MEDIO' || tendenciaDesempenho === 'QUEDA'
+            ? 'Acompanhar assiduidade e aplicar lista guiada antes da próxima avaliação.'
+            : 'Manter engajamento e convidar para atividade de extensão ou monitoria.'
+
+      alunosEmRisco.push({
+        alunoId: p.alunoId,
+        alunoNome: p.alunoNome,
+        turmaNome: p.turmaNome,
+        taxaFrequencia: p.taxaFrequencia,
+        mediaPonderada: p.mediaPonderada,
+        ocorrenciasAtencao: p.ocorrenciasAtencao,
+        riskScore,
+        nivelRisco,
+        fatores,
+        notaProjetada,
+        probabilidadeRiscoPercentual,
+        perfilComportamental,
+        tendenciaDesempenho,
+        recomendacaoPedagogica,
+      })
     }
 
     alunosEmRisco.sort((a, b) => b.riskScore - a.riskScore || a.alunoNome.localeCompare(b.alunoNome, 'pt-BR'))
@@ -1275,6 +1359,7 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
         ALTO: alunosEmRisco.filter((a) => a.nivelRisco === 'ALTO').length,
       },
       alunosEmRisco,
+      regressaoLinear,
     }
   }
 

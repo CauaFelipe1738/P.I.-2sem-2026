@@ -394,7 +394,13 @@ class ApiIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.cortePresencaPercentual").value(75))
             .andExpect(jsonPath("$.resumoPorTurma[0].turmaNome").exists())
+            .andExpect(jsonPath("$.regressaoLinear.equacao").exists())
             .andExpect(jsonPath("$.alunosEmRisco[0].riskScore").isNumber())
+            .andExpect(jsonPath("$.alunosEmRisco[0].notaProjetada").isNumber())
+            .andExpect(jsonPath("$.alunosEmRisco[0].probabilidadeRiscoPercentual").isNumber())
+            .andExpect(jsonPath("$.alunosEmRisco[0].perfilComportamental").exists())
+            .andExpect(jsonPath("$.alunosEmRisco[0].tendenciaDesempenho").exists())
+            .andExpect(jsonPath("$.alunosEmRisco[0].recomendacaoPedagogica").exists())
             .andExpect(jsonPath("$.distribuicaoRisco.BAIXO").isNumber());
 
         // Painel do Aluno (/me/desempenho) respeita visivelAluno=true

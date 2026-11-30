@@ -81,6 +81,12 @@ const BADGE_VARIANTS = {
   ALTO: 'bg-rose-50 text-rose-700',
   AUSENTE: 'bg-rose-50 text-rose-700',
   NEGATIVO: 'bg-rose-50 text-rose-700',
+  ENGAJADO: 'bg-emerald-50 text-emerald-700',
+  OSCILANTE: 'bg-amber-50 text-amber-800',
+  DESENGAJAMENTO_PROGRESSIVO: 'bg-rose-50 text-rose-700',
+  ALTA: 'bg-emerald-50 text-emerald-700',
+  ESTAVEL: 'bg-slate-100 text-slate-700',
+  QUEDA: 'bg-rose-50 text-rose-700',
 }
 
 export function StatusBadge({ value, label }) {
