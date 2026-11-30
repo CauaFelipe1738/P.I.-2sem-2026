@@ -58,6 +58,7 @@ export default function VisaoGeralPage() {
       await academicoService.updateMatriculaStatus(aluno.matriculaId, acao)
       setAvisoMatricula(`Matrícula de ${aluno.nomeCompleto} atualizada (${acao}).`)
       alunosQuery.refetch()
+      indicadoresQuery.refetch()
     } catch (error) {
       setErroMatricula(error)
     }
@@ -213,7 +214,7 @@ export default function VisaoGeralPage() {
               />
             </div>
           ) : (
-            <div className="mt-2 divide-y divide-slate-100">
+            <div className="mt-2 max-h-80 divide-y divide-slate-100 overflow-y-auto pr-1">
               {comentarios.map((obs) => (
                 <article key={obs.id} className="py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -296,6 +297,15 @@ export default function VisaoGeralPage() {
                       className="rounded border border-rose-300 bg-rose-50 px-2.5 py-1 font-semibold text-rose-700 hover:bg-rose-100"
                     >
                       Cancelar
+                    </button>
+                  )}
+                  {a.statusMatricula !== 'ATIVA' && (
+                    <button
+                      type="button"
+                      onClick={() => alterarStatusMatricula(a, 'REATIVAR')}
+                      className="rounded border border-blue-300 bg-blue-50 px-2.5 py-1 font-semibold text-[#1767d2] hover:bg-blue-100"
+                    >
+                      Reativar
                     </button>
                   )}
                 </div>

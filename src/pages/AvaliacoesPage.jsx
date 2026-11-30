@@ -331,7 +331,7 @@ export default function AvaliacoesPage() {
             ) : avaliacoes.length === 0 ? (
               <p className="py-4 text-xs text-slate-500">Nenhuma avaliação nesta disciplina.</p>
             ) : (
-              <div className="mt-3 space-y-2">
+              <div className="mt-3 max-h-[360px] space-y-2 overflow-y-auto pr-1">
                 {avaliacoes.map((av) => (
                   <article
                     key={av.id}
@@ -399,7 +399,7 @@ export default function AvaliacoesPage() {
           ) : alunos.length === 0 ? (
             <EmptyState title="Turma sem alunos matriculados" />
           ) : (
-            <div className="space-y-3">
+            <div className="max-h-[480px] space-y-3 overflow-y-auto pr-1">
               {alunos.map((aluno) => {
                 const draft = notasDraft[aluno.alunoId] || { nota: '', observacao: '' }
                 const key = `${avaliacaoId}:${aluno.alunoId}`

@@ -153,6 +153,8 @@ test('E2E Full-Stack: serviços React comunicam em HTTP real contra Spring Boot 
   if (alunosT2.length > 0) {
     const trancada = await academicoService.updateMatriculaStatus(alunosT2[0].matriculaId, 'TRANCAR')
     assert.equal(trancada.status, 'TRANCADA')
+    const reativada = await academicoService.updateMatriculaStatus(alunosT2[0].matriculaId, 'REATIVAR')
+    assert.equal(reativada.status, 'ATIVA')
   }
 
   const auditoria = await request('/auditoria', { query: { page: 0, size: 10 } })
