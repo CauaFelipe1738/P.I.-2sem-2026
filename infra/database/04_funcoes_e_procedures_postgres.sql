@@ -60,8 +60,60 @@ BEGIN
 END;
 $$;
 
+-- Política de anonimização / expurgo LGPD para dados pessoais inativos (#247)
+CREATE OR REPLACE FUNCTION sp_anonimizar_alunos_inativos(
+    p_dias_inatividade INTEGER DEFAULT 730
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_total_anonimizados INTEGER := 0;
+BEGIN
+    WITH elegiveis AS (
+        SELECT u.id AS usuario_id, u.perfil_id AS aluno_id
+        FROM usuario u
+        WHERE u.ativo = FALSE
+          AND UPPER(u.cargo) = 'ALUNO'
+          AND u.email NOT LIKE 'anon_%@anonimizado.local'
+          AND COALESCE(u.ultimo_acesso, u.data_criacao) < (CURRENT_TIMESTAMP - (p_dias_inatividade || ' days')::INTERVAL)
+    ),
+    upd_usuario AS (
+        UPDATE usuario u
+        SET nome_completo = 'USUARIO ANONIMIZADO #' || u.id,
+            email = 'anon_' || u.id || '@anonimizado.local'
+        FROM elegiveis e
+        WHERE u.id = e.usuario_id
+        RETURNING u.id, e.aluno_id
+    ),
+    upd_aluno AS (
+        UPDATE aluno a
+        SET nome_completo = 'ALUNO ANONIMIZADO #' || a.id,
+            data_nascimento = NULL
+        FROM upd_usuario uu
+        WHERE a.id = uu.aluno_id
+        RETURNING a.id
+    )
+    SELECT COUNT(*) INTO v_total_anonimizados FROM upd_aluno;
+
+    IF v_total_anonimizados > 0 THEN
+        CALL sp_registrar_auditoria(
+            NULL,
+            'aluno,usuario',
+            'ANONIMIZACAO_LGPD',
+            NULL,
+            '{"anonimizados":' || v_total_anonimizados || ',"diasInatividade":' || p_dias_inatividade || '}',
+            'lgpd-retention-job'
+        );
+    END IF;
+
+    RETURN v_total_anonimizados;
+END;
+$$;
+
 -- Exemplos de consultas analíticas e administrativas (DQL / DML / Chamadas):
 -- SELECT * FROM vw_frequencia_alunos WHERE abaixo_corte_75 = TRUE ORDER BY taxa_frequencia ASC;
 -- SELECT * FROM vw_desempenho_turmas ORDER BY nome_turma;
 -- SELECT fn_calcular_frequencia_aluno(1, NULL) AS taxa_global_aluno_1;
 -- CALL sp_registrar_auditoria(1, 'sistema', 'MANUTENCAO', NULL, '{"acao":"validacao_rotina"}', '127.0.0.1');
+-- SELECT sp_anonimizar_alunos_inativos(730) AS registros_anonimizados;
