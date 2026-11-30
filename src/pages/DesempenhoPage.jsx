@@ -3,15 +3,37 @@ import { useAcademic } from '../contexts/AcademicContext.jsx'
 import { useApiQuery } from '../hooks/useApiQuery.js'
 import * as academicoService from '../services/academicoService.js'
 import * as indicadoresService from '../services/indicadoresService.js'
-import { CORTE_PRESENCA_PERCENTUAL, TIPOS_COMENTARIO } from '../utils/checklists.js'
+import {
+  CORTE_PRESENCA_PERCENTUAL,
+  MESES_PERIODO_OPCOES,
+  TIPOS_COMENTARIO,
+} from '../utils/checklists.js'
 import { formatarNota, formatarPercentual } from '../utils/academicMetrics.js'
 import MetricCard from '../components/ui/MetricCard.jsx'
 import { EmptyState, ErrorBanner, LoadingState, StatusBadge } from '../components/ui/StateViews.jsx'
+import {
+  ComparativoTurmasChart,
+  DispersaoRegressaoChart,
+  DistribuicaoRiscoPerfilChart,
+  NotaAtualVsProjetadaChart,
+} from '../components/charts/DataScienceCharts.jsx'
 
 export default function DesempenhoPage() {
   const { cursoId, turmaId, disciplinaTurmaId, periodoId, periodos, setPeriodoId } = useAcademic()
-  const [alunoId, setAlunoId] = useState('')
+  const [alunoFiltro, setAlunoFiltro] = useState({ turmaId: null, id: '' })
   const [mesPeriodo, setMesPeriodo] = useState('')
+  const alunoId = alunoFiltro.turmaId === turmaId ? alunoFiltro.id : ''
+  const temFiltrosAtivos = Boolean(periodoId || alunoId || mesPeriodo)
+
+  function setAlunoId(id) {
+    setAlunoFiltro({ turmaId, id })
+  }
+
+  function limparFiltros() {
+    setPeriodoId(null)
+    setAlunoFiltro({ turmaId, id: '' })
+    setMesPeriodo('')
+  }
 
   const alunosQuery = useApiQuery(
     (signal) => academicoService.listAlunosByTurma(turmaId, undefined, signal),
@@ -26,7 +48,7 @@ export default function DesempenhoPage() {
           cursoId,
           turmaId,
           disciplinaTurmaId,
-          periodoId,
+          periodoId: periodoId || undefined,
           alunoId: alunoId || undefined,
           periodo: mesPeriodo || undefined,
         },
@@ -37,8 +59,17 @@ export default function DesempenhoPage() {
   )
 
   const analyticsQuery = useApiQuery(
-    (signal) => indicadoresService.getAnalyticsAvancado({ cursoId, periodoId }, signal),
-    [cursoId, periodoId],
+    (signal) =>
+      indicadoresService.getAnalyticsAvancado(
+        {
+          cursoId,
+          periodoId: periodoId || undefined,
+          periodo: mesPeriodo || undefined,
+          alunoId: alunoId || undefined,
+        },
+        signal,
+      ),
+    [cursoId, periodoId, mesPeriodo, alunoId],
     { enabled: Boolean(cursoId) },
   )
 
@@ -103,45 +134,69 @@ export default function DesempenhoPage() {
         />
       </section>
 
-      <section className="grid gap-3 rounded-xl border border-[#d9e1eb] bg-white p-4 shadow-xs sm:grid-cols-3">
-        <label className="text-xs font-semibold text-slate-600">
-          Período letivo
-          <select
-            aria-label="Período letivo"
-            value={periodoId || ''}
-            onChange={(e) => setPeriodoId(e.target.value ? Number(e.target.value) : null)}
-            className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm font-normal"
-          >
-            <option value="">Todos os períodos</option>
-            {periodos.map((p) => (
-              <option key={p.id} value={p.id}>{p.nomePeriodo}</option>
-            ))}
-          </select>
-        </label>
+      <section className="rounded-xl border border-[#d9e1eb] bg-white p-4 shadow-xs">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="text-xs font-semibold text-slate-600">
+            Período letivo
+            <select
+              aria-label="Período letivo"
+              value={periodoId || ''}
+              onChange={(e) => setPeriodoId(e.target.value ? Number(e.target.value) : null)}
+              className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm font-normal"
+            >
+              <option value="">Todos os períodos</option>
+              {periodos.map((p) => (
+                <option key={p.id} value={p.id}>{p.nomePeriodo}</option>
+              ))}
+            </select>
+          </label>
 
-        <label className="text-xs font-semibold text-slate-600">
-          Filtrar aluno
-          <select
-            value={alunoId}
-            onChange={(e) => setAlunoId(e.target.value)}
-            className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm font-normal"
-          >
-            <option value="">Todos os alunos</option>
-            {alunos.map((a) => (
-              <option key={a.alunoId} value={a.alunoId}>{a.nomeCompleto}</option>
-            ))}
-          </select>
-        </label>
+          <label className="text-xs font-semibold text-slate-600">
+            Filtrar aluno
+            <select
+              value={alunoId}
+              onChange={(e) => setAlunoId(e.target.value)}
+              className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm font-normal"
+            >
+              <option value="">Todos os alunos</option>
+              {alunos.map((a) => (
+                <option key={a.alunoId} value={a.alunoId}>{a.nomeCompleto}</option>
+              ))}
+            </select>
+          </label>
 
-        <label className="text-xs font-semibold text-slate-600">
-          Filtrar mês/período
-          <input
-            type="month"
-            value={mesPeriodo}
-            onChange={(e) => setMesPeriodo(e.target.value)}
-            className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm font-normal"
-          />
-        </label>
+          <label className="text-xs font-semibold text-slate-600">
+            Filtrar mês/período
+            <select
+              aria-label="Filtrar mês/período"
+              value={mesPeriodo}
+              onChange={(e) => setMesPeriodo(e.target.value)}
+              className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm font-normal"
+            >
+              <option value="">Todos os meses</option>
+              {MESES_PERIODO_OPCOES.map((m) => (
+                <option key={m.value} value={m.value}>{m.label}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {temFiltrosAtivos && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-500">
+            <span>
+              Filtros aplicados
+              {mesPeriodo ? ` · Mês: ${MESES_PERIODO_OPCOES.find((m) => m.value === mesPeriodo)?.label || mesPeriodo}` : ''}
+              {periodoId ? ` · Período: ${periodos.find((p) => p.id === periodoId)?.nomePeriodo || periodoId}` : ''}
+            </span>
+            <button
+              type="button"
+              onClick={limparFiltros}
+              className="font-semibold text-[#1767d2] hover:underline"
+            >
+              Limpar filtros
+            </button>
+          </div>
+        )}
       </section>
 
       {indicadoresQuery.loading && <LoadingState label="Calculando indicadores de desempenho..." />}
@@ -193,7 +248,7 @@ export default function DesempenhoPage() {
                 <EmptyState title="Nenhum alerta para os filtros atuais" />
               </div>
             ) : (
-              <div className="mt-3 space-y-2">
+              <div className="mt-3 max-h-96 space-y-2 overflow-y-auto pr-1">
                 {ind.alertas.map((alerta) => {
                   const taxaVal = typeof alerta.taxaFrequencia === 'number' ? alerta.taxaFrequencia : 0
                   const abaixoCorte = typeof alerta.taxaFrequencia === 'number' && alerta.taxaFrequencia < CORTE_PRESENCA_PERCENTUAL
@@ -276,6 +331,36 @@ export default function DesempenhoPage() {
               — projeta a nota esperada combinada ao histórico avaliativo e sinais comportamentais.
             </div>
           )}
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <DispersaoRegressaoChart
+              alunos={analytics.alunosEmRisco || []}
+              regressao={analytics.regressaoLinear}
+              correlacao={analytics.correlacaoFrequenciaNota}
+              cortePresenca={analytics.cortePresencaPercentual ?? CORTE_PRESENCA_PERCENTUAL}
+              onSelectAluno={(id) => {
+                if (alunos.some((a) => String(a.alunoId) === String(id))) {
+                  setAlunoId(id)
+                }
+              }}
+            />
+            <DistribuicaoRiscoPerfilChart
+              distribuicaoRisco={analytics.distribuicaoRisco}
+              alunos={analytics.alunosEmRisco || []}
+            />
+            <NotaAtualVsProjetadaChart
+              alunos={analytics.alunosEmRisco || []}
+              onSelectAluno={(id) => {
+                if (alunos.some((a) => String(a.alunoId) === String(id))) {
+                  setAlunoId(id)
+                }
+              }}
+            />
+            <ComparativoTurmasChart
+              resumoPorTurma={analytics.resumoPorTurma || []}
+              cortePresenca={analytics.cortePresencaPercentual ?? CORTE_PRESENCA_PERCENTUAL}
+            />
+          </div>
 
           <div className="grid gap-5 lg:grid-cols-2">
             <div className="space-y-2.5">

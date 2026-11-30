@@ -36,6 +36,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.*;
 
 @Service
@@ -97,12 +98,13 @@ public class IndicadoresService {
         LocalDate dataInicio,
         LocalDate dataFim
     ) {
-        Set<Long> dtIds = filterContextIds(cursoId, turmaId, disciplinaTurmaId);
+        Periodo periodoObj = periodoId != null ? periodoRepository.findById(periodoId).orElse(null) : null;
+        Set<Long> dtIds = filterContextIds(cursoId, turmaId, disciplinaTurmaId, periodoId);
         List<Aula> aulas = aulaRepository.findAll().stream()
             .filter(a -> dtIds.contains(a.getDisciplinaTurmaId()))
             .filter(a -> dataInicio == null || !a.getDataAula().isBefore(dataInicio))
             .filter(a -> dataFim == null || !a.getDataAula().isAfter(dataFim))
-            .filter(a -> periodo == null || periodo.isBlank() || a.getDataAula().toString().startsWith(periodo))
+            .filter(a -> matchesPeriodo(a.getDataAula(), periodo))
             .toList();
 
         Set<Long> aulaIds = new HashSet<>();
@@ -116,6 +118,9 @@ public class IndicadoresService {
         List<Avaliacao> avaliacoes = avaliacaoRepository.findAll().stream()
             .filter(av -> dtIds.contains(av.getDisciplinaTurmaId()))
             .filter(av -> periodoId == null || Objects.equals(av.getPeriodoId(), periodoId))
+            .filter(av -> dataInicio == null || (av.getDataAvaliacao() != null && !av.getDataAvaliacao().isBefore(dataInicio)))
+            .filter(av -> dataFim == null || (av.getDataAvaliacao() != null && !av.getDataAvaliacao().isAfter(dataFim)))
+            .filter(av -> matchesPeriodo(av.getDataAvaliacao(), periodo))
             .toList();
 
         Map<Long, Avaliacao> avMap = new HashMap<>();
@@ -129,7 +134,8 @@ public class IndicadoresService {
         List<Comentario> comentarios = comentarioRepository.findAll().stream()
             .filter(c -> c.getDisciplinaTurmaId() == null || dtIds.contains(c.getDisciplinaTurmaId()))
             .filter(c -> alunoId == null || Objects.equals(c.getAlunoId(), alunoId))
-            .filter(c -> periodo == null || periodo.isBlank() || c.getDataComentario().toString().startsWith(periodo))
+            .filter(c -> matchesPeriodoInstant(c.getDataComentario(), periodo))
+            .filter(c -> matchesPeriodoLetivoInstant(c.getDataComentario(), periodoObj))
             .toList();
 
         Map<Long, List<Frequencia>> freqsPorAluno = new LinkedHashMap<>();
@@ -193,12 +199,15 @@ public class IndicadoresService {
         IndicadoresDesempenhoDTO indicadores = calcularIndicadores(
             cursoId, turmaId, disciplinaTurmaId, alunoId, periodoId, periodo, dataInicio, dataFim
         );
-        Set<Long> dtIds = filterContextIds(cursoId, turmaId, disciplinaTurmaId);
+        Periodo periodoObj = periodoId != null ? periodoRepository.findById(periodoId).orElse(null) : null;
+        Set<Long> dtIds = filterContextIds(cursoId, turmaId, disciplinaTurmaId, periodoId);
 
         Map<Long, Aula> aulaMap = new HashMap<>();
         for (Aula a : aulaRepository.findAll()) {
             if (dtIds.contains(a.getDisciplinaTurmaId())
-                && (periodo == null || periodo.isBlank() || a.getDataAula().toString().startsWith(periodo))) {
+                && (dataInicio == null || !a.getDataAula().isBefore(dataInicio))
+                && (dataFim == null || !a.getDataAula().isAfter(dataFim))
+                && matchesPeriodo(a.getDataAula(), periodo)) {
                 aulaMap.put(a.getId(), a);
             }
         }
@@ -211,7 +220,11 @@ public class IndicadoresService {
 
         Map<Long, Avaliacao> avMap = new HashMap<>();
         for (Avaliacao av : avaliacaoRepository.findAll()) {
-            if (dtIds.contains(av.getDisciplinaTurmaId())) {
+            if (dtIds.contains(av.getDisciplinaTurmaId())
+                && (periodoId == null || Objects.equals(av.getPeriodoId(), periodoId))
+                && (dataInicio == null || (av.getDataAvaliacao() != null && !av.getDataAvaliacao().isBefore(dataInicio)))
+                && (dataFim == null || (av.getDataAvaliacao() != null && !av.getDataAvaliacao().isAfter(dataFim)))
+                && matchesPeriodo(av.getDataAvaliacao(), periodo)) {
                 avMap.put(av.getId(), av);
             }
         }
@@ -225,7 +238,8 @@ public class IndicadoresService {
         List<ComentarioDTO> comentarios = comentarioRepository.findAll().stream()
             .filter(c -> c.getDisciplinaTurmaId() == null || dtIds.contains(c.getDisciplinaTurmaId()))
             .filter(c -> alunoId == null || Objects.equals(c.getAlunoId(), alunoId))
-            .filter(c -> periodo == null || periodo.isBlank() || c.getDataComentario().toString().startsWith(periodo))
+            .filter(c -> matchesPeriodoInstant(c.getDataComentario(), periodo))
+            .filter(c -> matchesPeriodoLetivoInstant(c.getDataComentario(), periodoObj))
             .map(comentarioService::toDTO)
             .toList();
 
@@ -305,6 +319,17 @@ public class IndicadoresService {
     }
 
     public AnalyticsAvancadoDTO calcularAnalyticsAvancado(Long cursoId, Long turmaId, Long periodoId) {
+        return calcularAnalyticsAvancado(cursoId, turmaId, periodoId, null, null);
+    }
+
+    public AnalyticsAvancadoDTO calcularAnalyticsAvancado(
+        Long cursoId,
+        Long turmaId,
+        Long periodoId,
+        String periodo,
+        Long alunoId
+    ) {
+        Periodo periodoObj = periodoId != null ? periodoRepository.findById(periodoId).orElse(null) : null;
         List<Turma> turmas = turmaRepository.findAll().stream()
             .filter(t -> cursoId == null || Objects.equals(t.getCursoId(), cursoId))
             .filter(t -> turmaId == null || Objects.equals(t.getId(), turmaId))
@@ -318,13 +343,19 @@ public class IndicadoresService {
         alunoRepository.findAll().forEach(a -> alunoMap.put(a.getId(), a));
 
         List<DisciplinaTurma> todasDts = disciplinaTurmaRepository.findAll();
-        List<Aula> todasAulas = aulaRepository.findAll();
+        List<Aula> todasAulas = aulaRepository.findAll().stream()
+            .filter(a -> matchesPeriodo(a.getDataAula(), periodo))
+            .toList();
         List<Frequencia> todasFreqs = frequenciaRepository.findAll();
         List<Avaliacao> todasAvaliacoes = avaliacaoRepository.findAll().stream()
             .filter(av -> periodoId == null || Objects.equals(av.getPeriodoId(), periodoId))
+            .filter(av -> matchesPeriodo(av.getDataAvaliacao(), periodo))
             .toList();
         List<AlunoAvaliacao> todasNotas = alunoAvaliacaoRepository.findAll();
-        List<Comentario> todosComentarios = comentarioRepository.findAll();
+        List<Comentario> todosComentarios = comentarioRepository.findAll().stream()
+            .filter(c -> matchesPeriodoInstant(c.getDataComentario(), periodo))
+            .filter(c -> matchesPeriodoLetivoInstant(c.getDataComentario(), periodoObj))
+            .toList();
         List<Matricula> todasMatriculas = matriculaRepository.findAll();
 
         List<ResumoTurmaAnalyticsDTO> resumoPorTurma = new ArrayList<>();
@@ -348,6 +379,9 @@ public class IndicadoresService {
             Map<Long, Avaliacao> avTurmaMap = new HashMap<>();
             for (Avaliacao av : todasAvaliacoes) {
                 if (dtTurma.contains(av.getDisciplinaTurmaId())) avTurmaMap.put(av.getId(), av);
+            }
+            if (periodo != null && !periodo.isBlank() && aulasTurma.isEmpty() && avTurmaMap.isEmpty()) {
+                continue;
             }
             List<AlunoAvaliacao> notasTurma = todasNotas.stream()
                 .filter(n -> avTurmaMap.containsKey(n.getAvaliacaoId()))
@@ -423,6 +457,9 @@ public class IndicadoresService {
             for (Avaliacao av : todasAvaliacoes) {
                 if (dtTurma.contains(av.getDisciplinaTurmaId())) avTurmaMap.put(av.getId(), av);
             }
+            if (periodo != null && !periodo.isBlank() && aulasTurma.isEmpty() && avTurmaMap.isEmpty()) {
+                continue;
+            }
             List<AlunoAvaliacao> notasTurma = todasNotas.stream()
                 .filter(n -> avTurmaMap.containsKey(n.getAvaliacaoId()))
                 .toList();
@@ -475,6 +512,12 @@ public class IndicadoresService {
                     notasCronologicas
                 ));
             }
+        }
+
+        if (alunoId != null) {
+            alunosEmRisco = new ArrayList<>(alunosEmRisco.stream()
+                .filter(a -> Objects.equals(a.alunoId(), alunoId))
+                .toList());
         }
 
         alunosEmRisco.sort(Comparator.comparingInt(RiscoAlunoDTO::riskScore).reversed().thenComparing(RiscoAlunoDTO::alunoNome));
@@ -637,12 +680,39 @@ public class IndicadoresService {
         return Math.round(r * 100.0) / 100.0;
     }
 
+    private boolean matchesPeriodo(LocalDate date, String periodo) {
+        if (periodo == null || periodo.isBlank()) return true;
+        return date != null && date.toString().startsWith(periodo.trim());
+    }
+
+    private boolean matchesPeriodoInstant(Instant inst, String periodo) {
+        if (periodo == null || periodo.isBlank()) return true;
+        return inst != null && inst.toString().startsWith(periodo.trim());
+    }
+
+    private boolean matchesPeriodoLetivoInstant(Instant inst, Periodo periodoObj) {
+        if (periodoObj == null || inst == null) return true;
+        LocalDate d = inst.atZone(ZoneOffset.UTC).toLocalDate();
+        return !d.isBefore(periodoObj.getDataInicio()) && !d.isAfter(periodoObj.getDataFim());
+    }
+
     private Set<Long> filterContextIds(Long cursoId, Long turmaId, Long disciplinaTurmaId) {
+        return filterContextIds(cursoId, turmaId, disciplinaTurmaId, null);
+    }
+
+    private Set<Long> filterContextIds(Long cursoId, Long turmaId, Long disciplinaTurmaId, Long periodoId) {
         List<DisciplinaTurma> dts = disciplinaTurmaRepository.findAll();
         if (cursoId != null) {
             Set<Long> turmasCurso = new HashSet<>();
             turmaRepository.findByCursoId(cursoId).forEach(t -> turmasCurso.add(t.getId()));
             dts = dts.stream().filter(dt -> turmasCurso.contains(dt.getTurmaId())).toList();
+        }
+        if (periodoId != null) {
+            Set<Long> turmasPeriodo = new HashSet<>();
+            turmaRepository.findAll().stream()
+                .filter(t -> Objects.equals(t.getPeriodoId(), periodoId))
+                .forEach(t -> turmasPeriodo.add(t.getId()));
+            dts = dts.stream().filter(dt -> turmasPeriodo.contains(dt.getTurmaId())).toList();
         }
         if (turmaId != null) {
             dts = dts.stream().filter(dt -> Objects.equals(dt.getTurmaId(), turmaId)).toList();
