@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test, { afterEach } from 'node:test'
 import {
   ApiError,
+  buildUrl,
   getApiMode,
   request,
   requestRoot,
@@ -113,4 +114,26 @@ test('apiClient rejeita com ApiError 408 em timeout e requestRoot chama rota sem
     () => request('/lento', { timeoutMs: 25 }),
     (err) => err instanceof ApiError && err.status === 408,
   )
+})
+
+test('getApiMode respeita VITE_API_MODE=http em mesma origem sem VITE_API_URL e VITE_API_MODE=mock', () => {
+  const prevMode = process.env.VITE_API_MODE
+  const prevUrl = process.env.VITE_API_URL
+  setRuntimeTransport(null)
+
+  try {
+    process.env.VITE_API_MODE = 'http'
+    delete process.env.VITE_API_URL
+    assert.equal(getApiMode(), 'http')
+    assert.equal(buildUrl('/cursos'), '/api/v1/cursos')
+
+    process.env.VITE_API_MODE = 'mock'
+    assert.equal(getApiMode(), 'mock')
+  } finally {
+    if (prevMode === undefined) delete process.env.VITE_API_MODE
+    else process.env.VITE_API_MODE = prevMode
+
+    if (prevUrl === undefined) delete process.env.VITE_API_URL
+    else process.env.VITE_API_URL = prevUrl
+  }
 })

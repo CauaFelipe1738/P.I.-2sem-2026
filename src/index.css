@@ -57,3 +57,8 @@ button:disabled { cursor: not-allowed; }
     linear-gradient(118deg, #fff 0%, #f5f9ff 55%, #e8f1ff 100%);
 }
 
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
