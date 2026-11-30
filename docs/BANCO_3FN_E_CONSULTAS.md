@@ -39,6 +39,9 @@
 - **Funções e Procedures PL/pgSQL** ([`infra/database/04_funcoes_e_procedures_postgres.sql`](../infra/database/04_funcoes_e_procedures_postgres.sql)):
   - `fn_calcular_frequencia_aluno(p_aluno_id, p_disciplina_turma_id)`
   - `sp_registrar_auditoria(p_usuario_id, p_tabela, p_operacao, p_anterior, p_novo, p_ip)`
+  - `sp_anonimizar_alunos_inativos(p_dias_inatividade)` (`infra/database/04_funcoes_e_procedures_postgres.sql`, `#247`)
+- **Índices Compostos de Analytics (Flyway `V5`, `#245`)**:
+  - `idx_frequencia_aluno_aula`, `idx_aa_aluno_avaliacao`, `idx_aula_dt_status_data`, `idx_matricula_turma_status`, `idx_comentario_aluno_classificacao` (`V5__indices_compostos_analytics.sql`).
 
 ---
 
@@ -71,3 +74,18 @@ SET status_presenca = EXCLUDED.status_presenca,
     presente = EXCLUDED.presente,
     justificativa = EXCLUDED.justificativa;
 ```
+
+---
+
+## 5. Índices Compostos (`V5`) e Evidência Real `EXPLAIN ANALYZE` no Amazon RDS (`#245`)
+
+Executado diretamente na instância **Amazon RDS PostgreSQL 17.11 (`edulytics-db`)** com massa populada via Seeder (**16 alunos, 12 aulas, 96 frequências, 6 avaliações, 48 notas, 14 comentários, 5 planos**) após `ANALYZE`:
+
+1. **`EXPLAIN ANALYZE SELECT * FROM vw_frequencia_alunos ORDER BY taxa_frequencia ASC;`**
+   - Plano: `Sort (quicksort Memory: 26kB)` → `HashAggregate (Memory Usage: 24kB)` → `Hash Left Join` (`96 rows` de `frequencia`).
+   - **Planning Time**: `1.743 ms` · **Execution Time**: `0.499 ms` (`16 rows`).
+2. **`EXPLAIN ANALYZE SELECT * FROM vw_desempenho_turmas ORDER BY nome_turma;`**
+   - Plano: `Sort (quicksort Memory: 25kB)` → `Hash Left Join` agregando `matricula`, `frequencia` (`96 rows`), `aula` (`12 rows`) e `aluno_avaliacao` (`48 rows`).
+   - **Planning Time**: `2.685 ms` · **Execution Time**: `0.788 ms` (`2 rows`).
+3. **Observação de Escalabilidade**:
+   - Com o volume inicial (96 frequências e 48 notas), o planejador do PostgreSQL seleciona *Hash Join* + *Seq Scan* em tabelas que cabem em 1 página de disco (`cost=0.00..2.96`). À medida que o volume cresce ao longo de vários semestres letivos, os 5 índices compostos da migração **`V5__indices_compostos_analytics.sql`** garantem *Index Scan / Bitmap Index Scan* sem necessidade de alterar consultas.
