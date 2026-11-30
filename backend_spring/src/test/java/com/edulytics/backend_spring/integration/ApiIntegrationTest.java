@@ -344,6 +344,13 @@ class ApiIntegrationTest {
                 .content("{\"acao\":\"CONCLUIR\"}"))
             .andExpect(status().isUnprocessableEntity());
 
+        mockMvc.perform(patch("/api/v1/matriculas/" + matT2Id + "/status")
+                .header("Authorization", "Bearer " + profToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"acao\":\"REATIVAR\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("ATIVA"));
+
         mockMvc.perform(put("/api/v1/avaliacoes/" + avId + "/notas/1")
                 .header("Authorization", "Bearer " + profToken)
                 .contentType(MediaType.APPLICATION_JSON)

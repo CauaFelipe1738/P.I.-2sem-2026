@@ -68,6 +68,14 @@ public class Matricula {
         this.status = Status.TRANCADA;
     }
 
+    public void reativar() {
+        if (this.status == Status.ATIVA) {
+            throw new DomainRuleException("Transição inválida", "Matrícula já está ativa.");
+        }
+        this.status = Status.ATIVA;
+        this.dataDesligamento = null;
+    }
+
     public Long getId() {
         return id;
     }

@@ -188,7 +188,8 @@ public class AcademicoService {
             case "CONCLUIR" -> matricula.concluir();
             case "CANCELAR" -> matricula.cancelar(LocalDate.now());
             case "TRANCAR" -> matricula.trancar();
-            default -> throw new DomainRuleException("Ação inválida", "Informe CONCLUIR, CANCELAR ou TRANCAR.");
+            case "REATIVAR" -> matricula.reativar();
+            default -> throw new DomainRuleException("Ação inválida", "Informe CONCLUIR, CANCELAR, TRANCAR ou REATIVAR.");
         }
         Matricula salva = matriculaRepository.save(matricula);
         MatriculaDTO dto = new MatriculaDTO(
