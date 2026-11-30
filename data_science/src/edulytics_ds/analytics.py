@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -53,12 +54,49 @@ def calcular_correlacao_pearson(xs: list[float], ys: list[float]) -> float | Non
     return round(r, 2)
 
 
+def ajustar_regressao_linear(
+    xs: list[float],
+    ys: list[float],
+    pearson_r: float | None = None,
+) -> dict[str, Any] | None:
+    """Ajusta regressão linear simples (OLS) entre frequência (%) e média ponderada."""
+    if len(xs) < 2 or len(xs) != len(ys):
+        return None
+    arr_x = np.asarray(xs, dtype=float)
+    arr_y = np.asarray(ys, dtype=float)
+    mean_x = float(np.mean(arr_x))
+    mean_y = float(np.mean(arr_y))
+    dx = arr_x - mean_x
+    den_x = float(np.sum(dx * dx))
+    if den_x == 0.0:
+        return None
+    num = float(np.sum(dx * (arr_y - mean_y)))
+    slope_raw = num / den_x
+    intercept_raw = mean_y - slope_raw * mean_x
+    slope = round(slope_raw, 3)
+    intercept = round(intercept_raw, 2)
+    r_val = pearson_r if pearson_r is not None else calcular_correlacao_pearson(xs, ys)
+    r2 = round(r_val * r_val, 2) if r_val is not None else None
+    sinal = " + " if intercept >= 0 else " - "
+    equacao = f"nota = {slope:.3f} * freq{sinal}{abs(intercept):.2f}"
+    return {
+        "inclinacao": slope,
+        "intercepto": intercept,
+        "r_quadrado": r2,
+        "equacao": equacao,
+    }
+
+
 def calcular_risco_estudante(
     taxa_frequencia: int | None,
     media_ponderada: float | None,
     ocorrencias_atencao: int,
+    ocorrencias_positivas: int = 0,
+    total_atrasos: int = 0,
+    regressao: dict[str, Any] | None = None,
+    notas_cronologicas: list[float] | None = None,
 ) -> dict[str, Any]:
-    """Calcula score explicável de risco (0-100) e nível (BAIXO, MEDIO, ALTO)."""
+    """Calcula score explicável (0-100), nota projetada e predição comportamental."""
     fatores: list[str] = []
     freq_pts = 0
     nota_pts = 0
@@ -85,10 +123,55 @@ def calcular_risco_estudante(
     else:
         nivel = "BAIXO"
 
+    regressao_pred: float | None = None
+    if regressao is not None and taxa_frequencia is not None:
+        regressao_pred = max(0.0, min(10.0, regressao["inclinacao"] * taxa_frequencia + regressao["intercepto"]))
+
+    if media_ponderada is not None and regressao_pred is not None:
+        nota_base: float | None = 0.60 * media_ponderada + 0.40 * regressao_pred
+    elif media_ponderada is not None:
+        nota_base = media_ponderada
+    else:
+        nota_base = regressao_pred
+
+    nota_projetada: float | None = None
+    if nota_base is not None:
+        ajuste = min(0.8, max(0, ocorrencias_positivas) * 0.35) - min(1.5, max(0, ocorrencias_atencao) * 0.45)
+        nota_projetada = round(max(0.0, min(10.0, nota_base + ajuste)), 1)
+
+    probabilidade_risco = max(1, min(99, round(100.0 / (1.0 + math.exp(-(score - 45.0) / 14.0)))))
+
+    if (taxa_frequencia is not None and taxa_frequencia < CORTE_PRESENCA_PERCENTUAL) or ocorrencias_atencao >= 2:
+        perfil = "DESENGAJAMENTO_PROGRESSIVO"
+    elif (taxa_frequencia is not None and taxa_frequencia < 85) or ocorrencias_atencao == 1 or total_atrasos >= 2:
+        perfil = "OSCILANTE"
+    else:
+        perfil = "ENGAJADO"
+
+    tendencia = "ESTAVEL"
+    if notas_cronologicas and len(notas_cronologicas) >= 2:
+        delta = notas_cronologicas[-1] - notas_cronologicas[0]
+        if delta >= 0.5:
+            tendencia = "ALTA"
+        elif delta <= -0.5:
+            tendencia = "QUEDA"
+
+    if nivel == "ALTO":
+        recomendacao = "Abrir plano imediato, contato ativo e tutoria semanal de recuperação."
+    elif nivel == "MEDIO" or tendencia == "QUEDA":
+        recomendacao = "Acompanhar assiduidade e aplicar lista guiada antes da próxima avaliação."
+    else:
+        recomendacao = "Manter engajamento e convidar para atividade de extensão ou monitoria."
+
     return {
         "risk_score": score,
         "nivel_risco": nivel,
         "fatores": fatores,
+        "nota_projetada": nota_projetada,
+        "probabilidade_risco_percentual": probabilidade_risco,
+        "perfil_comportamental": perfil,
+        "tendencia_desempenho": tendencia,
+        "recomendacao_pedagogica": recomendacao,
     }
 
 
@@ -105,13 +188,13 @@ def run_analytics(processed_dir: str | Path, output_dir: str | Path | None = Non
 
     freq_aula = frequencias.merge(aulas[["aula_id", "turma_id", "data_aula"]], on="aula_id", how="left")
     notas_av = notas.merge(
-        avaliacoes[["avaliacao_id", "turma_id", "periodo_nome", "valor_total", "peso"]],
+        avaliacoes[["avaliacao_id", "turma_id", "periodo_nome", "data_avaliacao", "valor_total", "peso"]],
         on="avaliacao_id",
         how="left",
     )
 
-    # Perfil individual por estudante (para % abaixo de 75%, Pearson e score de risco)
-    alunos_risco: list[dict[str, Any]] = []
+    # 1. Coleta métricas base e ajusta regressão linear OLS global
+    perfis_base: list[dict[str, Any]] = []
     pearson_x: list[float] = []
     pearson_y: list[float] = []
     turma_nome_map = {int(r["turma_id"]): str(r["nome_turma"]) for _, r in turmas.iterrows()}
@@ -122,11 +205,17 @@ def run_analytics(processed_dir: str | Path, output_dir: str | Path | None = Non
 
         st_aluno = freq_aula[freq_aula["aluno_id"] == aid]["status_presenca"].tolist()
         taxa_aluno = calcular_taxa_frequencia(st_aluno)
+        atrasos_aluno = sum(1 for st in st_aluno if str(st).strip().upper() == "ATRASO")
 
-        notas_aluno_df = notas_av[notas_av["aluno_id"] == aid]
+        notas_aluno_df = notas_av[notas_av["aluno_id"] == aid].sort_values(by=["data_avaliacao", "avaliacao_id"])
         tuplas_nota = [
             (float(r["nota"]), float(r["valor_total"]), float(r["peso"]))
             for _, r in notas_aluno_df.iterrows()
+        ]
+        notas_cronologicas = [
+            (float(r["nota"]) / float(r["valor_total"])) * 10.0
+            for _, r in notas_aluno_df.iterrows()
+            if float(r["valor_total"]) > 0
         ]
         media_aluno = calcular_media_ponderada(tuplas_nota)
 
@@ -134,15 +223,12 @@ def run_analytics(processed_dir: str | Path, output_dir: str | Path | None = Non
             pearson_x.append(float(taxa_aluno))
             pearson_y.append(float(media_aluno))
 
-        occ_atencao = int(
-            comentarios[
-                (comentarios["aluno_id"] == aid)
-                & (comentarios["classificacao"].astype(str).str.upper().isin(CLASSIFICACOES_ALERTA))
-            ].shape[0]
-        )
+        com_aluno = comentarios[comentarios["aluno_id"] == aid]
+        cls_upper = com_aluno["classificacao"].astype(str).str.upper()
+        occ_atencao = int(cls_upper.isin(CLASSIFICACOES_ALERTA).sum())
+        occ_positivas = int((cls_upper == "POSITIVO").sum())
 
-        risco = calcular_risco_estudante(taxa_aluno, media_aluno, occ_atencao)
-        alunos_risco.append(
+        perfis_base.append(
             {
                 "aluno_id": aid,
                 "aluno_nome": str(aluno_row["nome_completo"]),
@@ -151,6 +237,35 @@ def run_analytics(processed_dir: str | Path, output_dir: str | Path | None = Non
                 "taxa_frequencia": taxa_aluno,
                 "media_ponderada": media_aluno,
                 "ocorrencias_atencao": occ_atencao,
+                "ocorrencias_positivas": occ_positivas,
+                "total_atrasos": atrasos_aluno,
+                "notas_cronologicas": notas_cronologicas,
+            }
+        )
+
+    pearson_r = calcular_correlacao_pearson(pearson_x, pearson_y)
+    regressao_linear = ajustar_regressao_linear(pearson_x, pearson_y, pearson_r)
+
+    alunos_risco: list[dict[str, Any]] = []
+    for base in perfis_base:
+        risco = calcular_risco_estudante(
+            base["taxa_frequencia"],
+            base["media_ponderada"],
+            base["ocorrencias_atencao"],
+            ocorrencias_positivas=base["ocorrencias_positivas"],
+            total_atrasos=base["total_atrasos"],
+            regressao=regressao_linear,
+            notas_cronologicas=base["notas_cronologicas"],
+        )
+        alunos_risco.append(
+            {
+                "aluno_id": base["aluno_id"],
+                "aluno_nome": base["aluno_nome"],
+                "turma_id": base["turma_id"],
+                "turma_nome": base["turma_nome"],
+                "taxa_frequencia": base["taxa_frequencia"],
+                "media_ponderada": base["media_ponderada"],
+                "ocorrencias_atencao": base["ocorrencias_atencao"],
                 **risco,
             }
         )
@@ -246,7 +361,8 @@ def run_analytics(processed_dir: str | Path, output_dir: str | Path | None = Non
         "taxa_frequencia_media_global": calcular_taxa_frequencia(freq_aula["status_presenca"].tolist()),
         "percentual_abaixo_75_global": round((abaixo_global * 100.0) / len(com_freq)) if com_freq else None,
         "media_ponderada_global": calcular_media_ponderada(tuplas_globais),
-        "correlacao_pearson_frequencia_nota": calcular_correlacao_pearson(pearson_x, pearson_y),
+        "correlacao_pearson_frequencia_nota": pearson_r,
+        "regressao_linear": regressao_linear,
         "distribuicao_risco": distribuicao_risco,
         "resumo_por_turma": resumo_turmas,
         "resumo_por_periodo": resumo_periodos,

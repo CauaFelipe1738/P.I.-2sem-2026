@@ -51,16 +51,22 @@ export default function DesempenhoPage() {
     const lista = analytics?.alunosEmRisco || []
     if (!lista.length) return
     const escapeCsv = (val) => `"${String(val ?? '').replaceAll('"', '""')}"`
-    const header = 'Aluno,Turma,Frequencia(%),Media,NivelRisco,Score,Fatores'
+    const header =
+      'Aluno,Turma,Frequencia(%),MediaAtual,NotaProjetada,ProbabilidadeRisco(%),PerfilComportamental,Tendencia,NivelRisco,Score,Fatores,Recomendacao'
     const rows = lista.map((item) =>
       [
         escapeCsv(item.alunoNome),
         escapeCsv(item.turmaNome),
         item.taxaFrequencia ?? '',
         item.mediaPonderada ?? '',
+        item.notaProjetada ?? '',
+        item.probabilidadeRiscoPercentual ?? '',
+        escapeCsv(item.perfilComportamental || ''),
+        escapeCsv(item.tendenciaDesempenho || ''),
         item.nivelRisco,
         item.riskScore,
         escapeCsv((item.fatores || []).join(' | ')),
+        escapeCsv(item.recomendacaoPedagogica || ''),
       ].join(','),
     )
     const blob = new Blob([`\uFEFF${[header, ...rows].join('\n')}`], { type: 'text/csv;charset=utf-8;' })
@@ -236,10 +242,10 @@ export default function DesempenhoPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
               <h2 className="text-base font-bold text-[#10213a]">
-                Análise Estatística & Risco Acadêmico (Ciência de Dados)
+                Análise Estatística & Predição de Comportamento/Desempenho (Ciência de Dados)
               </h2>
               <p className="text-xs text-slate-500">
-                Correlação de Pearson, comparativo por turma e score explicável de risco via{' '}
+                Correlação de Pearson, Regressão Linear OLS (nota projetada), perfil comportamental e probabilidade logística de risco via{' '}
                 <code>GET /api/v1/indicadores/analytics</code>.
               </p>
             </div>
@@ -250,11 +256,26 @@ export default function DesempenhoPage() {
                   ? analytics.correlacaoFrequenciaNota.toFixed(2)
                   : 'N/D'}
               </span>
+              {analytics.regressaoLinear?.rQuadrado !== null && analytics.regressaoLinear?.rQuadrado !== undefined && (
+                <span className="rounded-full bg-indigo-50 px-3 py-1 font-semibold text-indigo-800">
+                  R² OLS: {analytics.regressaoLinear.rQuadrado.toFixed(2)}
+                </span>
+              )}
               <StatusBadge value="ALTO" label={`Alto: ${analytics.distribuicaoRisco?.ALTO ?? 0}`} />
               <StatusBadge value="MEDIO" label={`Médio: ${analytics.distribuicaoRisco?.MEDIO ?? 0}`} />
               <StatusBadge value="BAIXO" label={`Baixo: ${analytics.distribuicaoRisco?.BAIXO ?? 0}`} />
             </div>
           </div>
+
+          {analytics.regressaoLinear?.equacao && (
+            <div className="rounded-lg border border-indigo-100 bg-indigo-50/70 px-3.5 py-2 text-xs text-indigo-950">
+              <strong>Modelo Preditivo Linear (OLS):</strong>{' '}
+              <code className="rounded bg-white px-1.5 py-0.5 font-semibold text-indigo-800">
+                {analytics.regressaoLinear.equacao}
+              </code>{' '}
+              — projeta a nota esperada combinada ao histórico avaliativo e sinais comportamentais.
+            </div>
+          )}
 
           <div className="grid gap-5 lg:grid-cols-2">
             <div className="space-y-2.5">
@@ -350,10 +371,44 @@ export default function DesempenhoPage() {
                           style={{ width: `${item.riskScore}%` }}
                         />
                       </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                        <span>
+                          Nota atual: <strong>{formatarNota(item.mediaPonderada)}</strong> → Projetada:{' '}
+                          <strong className="text-indigo-700">{formatarNota(item.notaProjetada)}</strong>
+                        </span>
+                        <span>
+                          Prob. risco: <strong>{item.probabilidadeRiscoPercentual ?? 0}%</strong>
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {item.perfilComportamental && (
+                          <StatusBadge
+                            value={item.perfilComportamental}
+                            label={
+                              item.perfilComportamental === 'DESENGAJAMENTO_PROGRESSIVO'
+                                ? 'Desengajamento progressivo'
+                                : item.perfilComportamental === 'OSCILANTE'
+                                  ? 'Oscilante'
+                                  : 'Engajado'
+                            }
+                          />
+                        )}
+                        {item.tendenciaDesempenho && (
+                          <StatusBadge
+                            value={item.tendenciaDesempenho}
+                            label={`Tendência: ${item.tendenciaDesempenho}`}
+                          />
+                        )}
+                      </div>
                       {item.fatores?.length > 0 ? (
                         <p className="text-[11px] text-slate-600">{item.fatores.join(' · ')}</p>
                       ) : (
                         <p className="text-[11px] text-emerald-700">Desempenho e frequência dentro da meta institucional.</p>
+                      )}
+                      {item.recomendacaoPedagogica && (
+                        <p className="rounded bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-700">
+                          <strong>Ação sugerida:</strong> {item.recomendacaoPedagogica}
+                        </p>
                       )}
                     </article>
                   ))}

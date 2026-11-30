@@ -48,7 +48,7 @@ Muitas plataformas educacionais restringem o acompanhamento acadêmico ao regist
 - **Aulas e Controle de Frequência (`/professor/frequencia`)**: criação/finalização/cancelamento de aulas e chamada em lote com os 4 status (`PRESENTE`, `AUSENTE`, `FALTA_JUSTIFICADA`, `ATRASO`), justificativa, checklist de aula e observação.
 - **Avaliações e Lançamento de Notas (`/professor/avaliacoes`)**: criação e correção de avaliações e lançamento de notas por aluno com validação de intervalo (`0 <= nota <= valorTotal`).
 - **Aprendizagem e Planos de Acompanhamento (`/professor/aprendizagem`)**: comentários pedagógicos tipificados (`COMPORTAMENTO`, `DESEMPENHO`, `SAUDE`, `SOCIAL`) com flag LGPD `visivelAluno` (`false` por padrão) e gestão de planos individuais.
-- **Indicadores e Relatórios (`/professor/desempenho`, `/professor/relatorios`)**: cálculo de taxa de frequência (corte oficial de **75%**, contando `ATRASO` como presença e `FALTA_JUSTIFICADA` como ausência), média ponderada (0–10), alertas de risco, exportação CSV (`;` + BOM UTF-8) e impressão PDF.
+- **Indicadores, Predições (Ciência de Dados) e Relatórios (`/professor/desempenho`, `/professor/relatorios`)**: cálculo de taxa de frequência (corte oficial de **75%**, contando `ATRASO` como presença e `FALTA_JUSTIFICADA` como ausência), média ponderada (0–10), **Correlação de Pearson ($r$)**, **Regressão Linear OLS ($R^2$)**, **Nota Projetada**, **Probabilidade Logística de Risco (`1–99%`)**, **Perfil Comportamental** (`ENGAJADO`, `OSCILANTE`, `DESENGAJAMENTO_PROGRESSIVO`), **Tendência** (`ALTA`, `ESTAVEL`, `QUEDA`), **Recomendação Pedagógica**, exportação CSV e impressão PDF.
 - **Área do Aluno (`/aluno`)**: painel individual com taxa de frequência, média ponderada, notas, chamadas e somente observações pedagógicas autorizadas (`visivelAluno = true`).
 
 ---
@@ -175,6 +175,7 @@ erDiagram
 - **Relatório Acadêmico (Mini TCC ABNT)**: [`docs/MiniTCC_frontend2026.pdf`](./docs/MiniTCC_frontend2026.pdf)
 - **Deploy Estático em Nuvem (Amazon S3)**: [`docs/frontend-s3.md`](./docs/frontend-s3.md)
 - **Guia Operacional Completo AWS (EC2/RDS/S3/HTTPS/Rollback)**: [`docs/GUIA_DEPLOY_AWS.md`](./docs/GUIA_DEPLOY_AWS.md)
+- **Wiki Técnica Estruturada (Arquitetura, Predições DS, Seeder)**: [`docs/wiki/Home.md`](./docs/wiki/Home.md)
 
 ---
 
@@ -192,16 +193,38 @@ erDiagram
 
 ---
 
-## 9. Ambiente de Demonstração na Nuvem (AWS) e Status v1
+## 9. Como Acessar na Nuvem AWS, Arquitetura Explicada, Seeder e Predições
 
-- **URL Pública HTTPS (Frontend SPA + API REST `/api/v1`)**: `https://54-87-140-243.sslip.io` *(EC2 `t3.small` + Nginx Reverse Proxy TLS Let's Encrypt conectado ao Amazon RDS PostgreSQL `17.11` com `TLSv1.3`)*
-- **Swagger UI / OpenAPI HTTPS**: `https://54-87-140-243.sslip.io/swagger-ui/index.html` · `https://54-87-140-243.sslip.io/v3/api-docs`
-- **pgAdmin 4 HTTPS (RDS Privado)**: `https://54-87-140-243.sslip.io/pgadmin/` *(acesso protegido por credenciais do `.env` da EC2; portas `5050`, `8080` e `5432` permanecem fechadas à Internet)*
-- **Healthcheck / Info Públicos**: `https://54-87-140-243.sslip.io/actuator/health` · `https://54-87-140-243.sslip.io/actuator/info`
+### 9.1 Links Públicos & Credenciais da Aplicação
+
+- **Aplicação Web & API REST `/api/v1` (HTTPS)**: `https://54-87-140-243.sslip.io`
+- **Swagger UI / OpenAPI JSON**: `https://54-87-140-243.sslip.io/swagger-ui/index.html` · `https://54-87-140-243.sslip.io/v3/api-docs`
+- **pgAdmin 4 HTTPS (banco privado Amazon RDS)**: `https://54-87-140-243.sslip.io/pgadmin/` *(acesso administrativo com credenciais em `.env` na EC2, sem expor porta `5050` ou `5432`)*
+- **Healthcheck / Versão**: `https://54-87-140-243.sslip.io/actuator/health` · `https://54-87-140-243.sslip.io/actuator/info`
 - **Hospedagem Estática S3**: `http://edulytics-frontend-301771136171.s3-website-us-east-1.amazonaws.com` *(bucket `edulytics-frontend-301771136171`; CloudFront bloqueado por política IAM do AWS Academy Learner Lab)*
-- **Credenciais de Demonstração**:
-  - **Professor**: `ana@exemplo.com` / `123456` (ou `bruno@exemplo.com` / `123456`)
-  - **Aluno**: `carla@exemplo.com` / `123456` (ou `diego@exemplo.com`, `elisa@exemplo.com`, `felipe@exemplo.com` / `123456`)
-- **Observação AWS Academy Learner Lab**: por limites de sessão e créditos do laboratório educacional, EC2 e RDS podem ser pausados entre apresentações (ver runbook de Start/Stop em [`docs/GUIA_DEPLOY_AWS.md`](./docs/GUIA_DEPLOY_AWS.md)).
-- **Status Geral v1**: Banco de Dados (Flyway `V1`–`V4`), Backend (`1.1.0`), Frontend (`1.1.0`), Ciência de Dados, DevOps CI/CD (**4 esteiras verdes**) e Infraestrutura AWS implantados e validados (`npm run test:smoke:cloud`).
-- **Evolução futura (v2+)**: envio automático de e-mails SMTP/SES para recuperação de senha institucional.
+- **Credenciais de Demonstração** *(senha `123456` com hash BCrypt)*:
+  - **Professores**: `ana@exemplo.com` (`TSI-1A`) ou `bruno@exemplo.com` (`ADS-2B`)
+  - **Alunos (`TSI-1A`)**: `carla@exemplo.com`, `diego@exemplo.com`, `elisa@exemplo.com`, `gabriel@exemplo.com`, `helena@exemplo.com`, `igor@exemplo.com`, `juliana@exemplo.com`, `lucas@exemplo.com`
+  - **Alunos (`ADS-2B`)**: `felipe@exemplo.com`, `mariana@exemplo.com`, `nicolas@exemplo.com`, `olivia@exemplo.com`, `pedro@exemplo.com`, `rafaela@exemplo.com`, `samuel@exemplo.com`, `thiago@exemplo.com`
+
+### 9.2 Por que esta arquitetura foi escolhida e para que serve cada peça?
+
+| Peça | O que é / Para que serve | Por que está na arquitetura |
+| --- | --- | --- |
+| **`sslip.io`** | Serviço DNS público gratuito baseado no próprio IP (`54-87-140-243.sslip.io` → `54.87.140.243`). | ACs como Let's Encrypt exigem um nome DNS válido (não emitem TLS padrão para IP puro). `sslip.io` resolve automaticamente sem custo de domínio. |
+| **Let's Encrypt / Certbot** | Autoridade certificadora gratuita que emite certificado HTTPS/TLS 1.3. | Garante cadeado válido nos navegadores, protege tokens JWT/LGPD em trânsito e evita bloqueio de *Mixed Content*. |
+| **Nginx Reverse Proxy** | Porta de entrada `80 → 443` em [`infra/aws/nginx.ec2.conf`](./infra/aws/nginx.ec2.conf). | Unifica Frontend (`/`), API (`/api/v1/`), Swagger (`/swagger-ui/`) e pgAdmin (`/pgadmin/`) na **mesma origem HTTPS**, mantendo as portas `8080`, `5050` e `5432` fechadas à Internet. |
+| **Amazon EC2 (`t3.small`)** | Servidor Linux na VPC rodando containers Docker + `systemd` (`edulytics.service`) + `logrotate`. | Executa backend, proxy TLS e pgAdmin isolados com reinício automático após reboot e retenção de logs por 14 dias. |
+| **Amazon RDS PostgreSQL 17** | Banco relacional gerenciado privado (`PubliclyAccessible=false`, `TLSv1.3`, backup 7d + snapshot). | Isola dados em serviço gerenciado; seu Security Group (`sg-edulytics-rds`) aceita porta `5432` **somente** da EC2. |
+| **Amazon S3 (SSE-S3)** | Armazenamento estático para `dist/` com policy de leitura pública e ACLs bloqueadas. | Cumpre entrega estática S3; como `cloudfront:*` dá `AccessDenied` no AWS Academy, o Nginx TLS da EC2 entrega a aplicação principal em HTTPS. |
+| **Flyway (`V1`–`V5`)** | Controle versionado de schema SQL + índices compostos (`V5`) + constraints LGPD (`V4`). | Reproduz o mesmo esquema validado em H2, Docker local e RDS AWS. |
+| **CloudWatch & Gitleaks** | Logs (`/edulytics/ec2/api`), métricas (`HealthUp`, `Http5xxLast5m`), alarmes e scanner CI. | Monitora indisponibilidade/erros `5xx` em produção e impede vazamento acidental de segredos no Git. |
+
+### 9.3 Como o banco é populado (`DevSeedConfig.java` — Seeder) e Predições de Ciência de Dados
+
+- **Seeder Transacional (`DevSeedConfig.java`)**: antes de o Tomcat abrir a porta `8080` (`SmartInitializingSingleton` + `TransactionTemplate`, evitando *race condition*), o backend verifica se `usuario` está vazio e insere atomicamente **2 professores, 16 estudantes ativos, 2 cursos, 2 turmas, 4 disciplinas, 12 aulas, 96 frequências, 6 avaliações, 48 notas, 14 observações pedagógicas/LGPD e 5 planos de acompanhamento**. Novos dados também podem ser carregados via `POST /api/v1/importacoes/frequencias/arquivo` usando [`data/sample/`](./data/sample/README.md).
+- **Predições Comportamentais & de Desempenho** *(detalhes em [`docs/wiki/Ciencia-de-Dados-e-Predicoes.md`](./docs/wiki/Ciencia-de-Dados-e-Predicoes.md))*:
+  - **Regressão Linear OLS ($\hat{y} = \beta_1 \cdot \text{freq} + \beta_0$) & Correlação de Pearson ($r$)**: modela a relação entre assiduidade e média ponderada na turma.
+  - **Nota Projetada (`notaProjetada`)**: combina histórico ponderado (60%), projeção da regressão OLS (40%) e ponderação comportamental (`POSITIVO`/`ATENCAO`/`NEGATIVO`).
+  - **Score Explicável (`0–100`), Probabilidade Logística (`1–99%`), Perfil Comportamental (`ENGAJADO` / `OSCILANTE` / `DESENGAJAMENTO_PROGRESSIVO`), Tendência (`ALTA` / `ESTAVEL` / `QUEDA`) e Recomendação Pedagógica**: disponíveis em tempo real no painel docente (`DesempenhoPage.jsx`), em `GET /api/v1/indicadores/analytics` e no pipeline batch Python (`data_science/` + simulador opcional de telemetria [`telemetry.py`](./data_science/src/edulytics_ds/telemetry.py)).
+- **Observação AWS Academy Learner Lab**: sessões do laboratório possuem créditos limitados; EC2 e RDS podem ser pausados (`Stop`) entre apresentações usando o runbook de Start/Stop em [`docs/GUIA_DEPLOY_AWS.md`](./docs/GUIA_DEPLOY_AWS.md).

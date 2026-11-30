@@ -102,6 +102,13 @@ public final class IndicadoresDTOs {
         Integer taxaAderenciaAulas
     ) {}
 
+    public record RegressaoLinearDTO(
+        Double inclinacao,
+        Double intercepto,
+        Double rQuadrado,
+        String equacao
+    ) {}
+
     public record RiscoAlunoDTO(
         Long alunoId,
         String alunoNome,
@@ -111,7 +118,12 @@ public final class IndicadoresDTOs {
         int ocorrenciasAtencao,
         int riskScore,
         String nivelRisco,
-        List<String> fatores
+        List<String> fatores,
+        Double notaProjetada,
+        int probabilidadeRiscoPercentual,
+        String perfilComportamental,
+        String tendenciaDesempenho,
+        String recomendacaoPedagogica
     ) {}
 
     public record AnalyticsAvancadoDTO(
@@ -119,6 +131,7 @@ public final class IndicadoresDTOs {
         int cortePresencaPercentual,
         List<ResumoTurmaAnalyticsDTO> resumoPorTurma,
         Map<String, Integer> distribuicaoRisco,
-        List<RiscoAlunoDTO> alunosEmRisco
+        List<RiscoAlunoDTO> alunosEmRisco,
+        RegressaoLinearDTO regressaoLinear
     ) {}
 }

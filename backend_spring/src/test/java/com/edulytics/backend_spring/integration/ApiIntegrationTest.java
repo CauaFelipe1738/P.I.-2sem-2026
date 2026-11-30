@@ -181,14 +181,14 @@ class ApiIntegrationTest {
         mockMvc.perform(get("/api/v1/alunos")
                 .header("Authorization", "Bearer " + profToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalElements").value(4))
+            .andExpect(jsonPath("$.totalElements").value(16))
             .andExpect(jsonPath("$.content[0].nomeCompleto").exists())
             .andExpect(jsonPath("$.content[0].turmaIds").isArray());
 
         mockMvc.perform(get("/api/v1/alunos?turmaId=1")
                 .header("Authorization", "Bearer " + profToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalElements").value(3));
+            .andExpect(jsonPath("$.totalElements").value(8));
 
         mockMvc.perform(get("/api/v1/auditoria")
                 .header("Authorization", "Bearer " + profToken))
@@ -394,7 +394,13 @@ class ApiIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.cortePresencaPercentual").value(75))
             .andExpect(jsonPath("$.resumoPorTurma[0].turmaNome").exists())
+            .andExpect(jsonPath("$.regressaoLinear.equacao").exists())
             .andExpect(jsonPath("$.alunosEmRisco[0].riskScore").isNumber())
+            .andExpect(jsonPath("$.alunosEmRisco[0].notaProjetada").isNumber())
+            .andExpect(jsonPath("$.alunosEmRisco[0].probabilidadeRiscoPercentual").isNumber())
+            .andExpect(jsonPath("$.alunosEmRisco[0].perfilComportamental").exists())
+            .andExpect(jsonPath("$.alunosEmRisco[0].tendenciaDesempenho").exists())
+            .andExpect(jsonPath("$.alunosEmRisco[0].recomendacaoPedagogica").exists())
             .andExpect(jsonPath("$.distribuicaoRisco.BAIXO").isNumber());
 
         // Painel do Aluno (/me/desempenho) respeita visivelAluno=true

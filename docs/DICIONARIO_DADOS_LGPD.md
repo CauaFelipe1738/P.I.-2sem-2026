@@ -69,3 +69,13 @@
 | `comentario` | `id`, `aluno_id` (FK), `professor_id` (FK), `disciplina_turma_id`, `titulo`, `tipo`, `classificacao`, `descricao`, `checklist_itens`, `acao_acompanhamento`, `visivel_aluno`, `data_comentario` | `BIGINT`, `VARCHAR(...)`, `BOOLEAN`, `TIMESTAMP` | Sim (exceto opcionais) | `tipo` ∈ `{COMPORTAMENTO, DESEMPENHO, SAUDE, SOCIAL}`; `visivel_aluno` default `FALSE` (LGPD) | `DESEMPENHO` · `POSITIVO` · `visivel_aluno=true` |
 | `plano_acompanhamento` | `id`, `aluno_id` (FK), `professor_id` (FK), `disciplina_turma_id`, `dificuldade`, `objetivo`, `acao_proposta`, `data_inicio`, `prazo`, `status`, `resultado` | `BIGINT`, `VARCHAR(...)`, `DATE`, `DATE`, `VARCHAR(30)` | Sim (exceto `disciplina_turma_id`, `resultado`) | `CHECK(prazo >= data_inicio)`; `PENDENTE`, `EM_ACOMPANHAMENTO`, `CONCLUIDO` | `EM_ACOMPANHAMENTO` · `2026-06-15` |
 | `auditoria` | `id`, `id_usuario`, `tabela_modificada`, `operacao`, `dados_anteriores`, `dados_novos`, `data_hora`, `endereco_ip` | `BIGINT`, `BIGINT`, `VARCHAR(100)`, `VARCHAR(30)`, `VARCHAR(4000)`, `TIMESTAMP`, `VARCHAR(45)` | `tabela_modificada`, `operacao`, `data_hora` | Snapshot sanitizado sem senhas | `usuario` · `LOGIN` |
+
+---
+
+## 3. Política de Retenção, Sigilo e Anonimização LGPD (`#247`)
+
+1. **Sigilo de Saúde (`SAUDE`)**: comentários classificados como `SAUDE` têm `visivel_aluno = FALSE` imposto em três camadas (constraint SQL `ck_comentario_saude_lgpd` da migração `V4`, regra de negócio em `ComentarioService` e UI React).
+2. **Anonimização / Expurgo de Contas Inativas**: o arquivo [`infra/database/04_funcoes_e_procedures_postgres.sql`](../infra/database/04_funcoes_e_procedures_postgres.sql) implementa a função `sp_anonimizar_alunos_inativos(p_dias_inatividade INTEGER DEFAULT 730)`:
+   - Seleciona estudantes inativos (`usuario.ativo = FALSE`) cujo último acesso/criação exceda o período de retenção (`730 dias` por padrão).
+   - Substitui `nome_completo` por identificador pseudoanonimizado (`ALUNO ANONIMIZADO #<id>` / `USUARIO ANONIMIZADO #<id>`), altera o e-mail para `anon_<id>@anonimizado.local` e limpa `data_nascimento = NULL`, preservando integridade referencial e estatísticas agregadas sem identificação civil.
+   - Registra automaticamente evento `ANONIMIZACAO_LGPD` na tabela `auditoria` via `sp_registrar_auditoria`.

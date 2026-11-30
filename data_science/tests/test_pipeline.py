@@ -3,6 +3,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 from edulytics_ds.analytics import (
+    ajustar_regressao_linear,
     calcular_correlacao_pearson,
     calcular_media_ponderada,
     calcular_risco_estudante,
@@ -11,6 +12,7 @@ from edulytics_ds.analytics import (
 )
 from edulytics_ds.etl import run_etl, validate_csv_schemas
 from edulytics_ds.pipeline import run_full_pipeline
+from edulytics_ds.telemetry import simular_telemetria_salas
 
 RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
 SAMPLE_DIR = Path(__file__).resolve().parents[2] / "data" / "sample"
@@ -106,6 +108,15 @@ def test_pipeline_completo_gera_resumo_e_graficos(tmp_path: Path) -> None:
 
     assert summary["corte_presenca_percentual"] == 75
     assert summary["correlacao_pearson_frequencia_nota"] > 0.8
+    assert summary["regressao_linear"]["equacao"].startswith("nota = ")
+    assert summary["alunos_risco"][0]["nota_projetada"] is not None
+    assert 1 <= summary["alunos_risco"][0]["probabilidade_risco_percentual"] <= 99
+    assert summary["alunos_risco"][0]["perfil_comportamental"] in {
+        "ENGAJADO",
+        "OSCILANTE",
+        "DESENGAJAMENTO_PROGRESSIVO",
+    }
+    assert summary["alunos_risco"][0]["tendencia_desempenho"] in {"ALTA", "ESTAVEL", "QUEDA"}
     assert summary["distribuicao_risco"]["ALTO"] >= 2
     assert summary["distribuicao_risco"]["MEDIO"] >= 1
     assert summary["distribuicao_risco"]["BAIXO"] >= 2
@@ -113,6 +124,15 @@ def test_pipeline_completo_gera_resumo_e_graficos(tmp_path: Path) -> None:
     assert summary["resumo_por_turma"][0]["taxa_aderencia_aulas"] == 100
     assert len(summary["resumo_por_periodo"]) >= 1
     assert len(summary["comparativo_periodos"]) >= 1
+
+    turmas_df = pd.read_csv(RAW_DIR / "turmas.csv")
+    telemetria = simular_telemetria_salas(turmas_df, summary["resumo_por_turma"])
+    assert telemetria["habilitado"] is True
+    assert len(telemetria["leituras_por_turma"]) == 2
+
+    reg = ajustar_regressao_linear([50, 75, 100], [4.0, 6.5, 9.0])
+    assert reg is not None
+    assert reg["r_quadrado"] == pytest.approx(1.0)
 
     assert (tmp_path / "output" / "analytics_summary.json").exists()
     assert (tmp_path / "output" / "etl_execution_log.json").exists()
