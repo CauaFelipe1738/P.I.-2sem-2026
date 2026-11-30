@@ -181,14 +181,14 @@ class ApiIntegrationTest {
         mockMvc.perform(get("/api/v1/alunos")
                 .header("Authorization", "Bearer " + profToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalElements").value(16))
+            .andExpect(jsonPath("$.totalElements").value(38))
             .andExpect(jsonPath("$.content[0].nomeCompleto").exists())
             .andExpect(jsonPath("$.content[0].turmaIds").isArray());
 
         mockMvc.perform(get("/api/v1/alunos?turmaId=1")
                 .header("Authorization", "Bearer " + profToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalElements").value(8));
+            .andExpect(jsonPath("$.totalElements").value(10));
 
         mockMvc.perform(get("/api/v1/auditoria")
                 .header("Authorization", "Bearer " + profToken))
@@ -500,11 +500,34 @@ class ApiIntegrationTest {
             .andExpect(jsonPath("$.rejeitados").value(3))
             .andExpect(jsonPath("$.erros.length()").value(3));
 
-        // Analytics com periodoId e taxaAderenciaAulas + /actuator/info
+        // Analytics com periodoId e taxaAderenciaAulas + filtro mês/período + /actuator/info
         mockMvc.perform(get("/api/v1/indicadores/analytics?cursoId=1&periodoId=1")
                 .header("Authorization", "Bearer " + profToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.resumoPorTurma[0].taxaAderenciaAulas").isNumber());
+
+        mockMvc.perform(get("/api/v1/indicadores/desempenho?cursoId=1&periodo=2026-03")
+                .header("Authorization", "Bearer " + profToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalAulasRegistradas").value(2))
+            .andExpect(jsonPath("$.mediaNotasPonderada").isNumber());
+
+        mockMvc.perform(get("/api/v1/indicadores/desempenho?cursoId=1&periodo=2026-01")
+                .header("Authorization", "Bearer " + profToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalAulasRegistradas").value(0))
+            .andExpect(jsonPath("$.mediaNotasPonderada").doesNotExist());
+
+        mockMvc.perform(get("/api/v1/relatorios/academico?cursoId=1&periodo=2026-03")
+                .header("Authorization", "Bearer " + profToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.frequencias.length()").value(20))
+            .andExpect(jsonPath("$.notas.length()").value(10));
+
+        mockMvc.perform(get("/api/v1/indicadores/analytics?cursoId=1&periodo=2026-03")
+                .header("Authorization", "Bearer " + profToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.alunosEmRisco.length()").value(10));
 
         mockMvc.perform(get("/actuator/info"))
             .andExpect(status().isOk())
