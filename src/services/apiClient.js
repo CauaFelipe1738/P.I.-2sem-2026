@@ -57,7 +57,7 @@ export function getApiMode() {
   const env = readEnv()
   const modeEnv = env.VITE_API_MODE || globalThis.process?.env?.VITE_API_MODE
   if (modeEnv === 'mock') return 'mock'
-  if (modeEnv === 'http' && getApiBaseUrl()) return 'http'
+  if (modeEnv === 'http') return 'http'
   if (getApiBaseUrl()) return 'http'
   return 'mock'
 }

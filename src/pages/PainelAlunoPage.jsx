@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useApiQuery } from '../hooks/useApiQuery.js'
 import { getApiMode } from '../services/apiClient.js'
-import { checkApiHealth } from '../services/healthService.js'
 import * as indicadoresService from '../services/indicadoresService.js'
 import { CORTE_PRESENCA_PERCENTUAL, STATUS_PRESENCA_LABELS } from '../utils/checklists.js'
 import { formatarNota, formatarPercentual } from '../utils/academicMetrics.js'
@@ -14,22 +13,7 @@ export default function PainelAlunoPage() {
   const { usuario, logout } = useAuth()
   const navigate = useNavigate()
   const [disciplinaTurmaId, setDisciplinaTurmaId] = useState('')
-  const [health, setHealth] = useState(() => ({
-    status: getApiMode() === 'mock' ? 'UP' : 'CHECKING',
-    mode: getApiMode(),
-  }))
-
-  useEffect(() => {
-    const controller = new AbortController()
-    checkApiHealth({ signal: controller.signal })
-      .then((res) => setHealth(res))
-      .catch((err) => {
-        if (err?.name !== 'AbortError') {
-          setHealth({ status: 'DOWN', mode: getApiMode() })
-        }
-      })
-    return () => controller.abort()
-  }, [])
+  const apiMode = getApiMode()
 
   const desempenhoBaseQuery = useApiQuery(
     (signal) => indicadoresService.getMeuDesempenho(undefined, signal),
@@ -86,17 +70,14 @@ export default function PainelAlunoPage() {
             )}
           </div>
           <div className="flex items-center gap-2">
-            <span
-              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                health.mode === 'mock'
-                  ? 'bg-blue-50 text-blue-700'
-                  : health.status === 'UP'
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'bg-rose-50 text-rose-700'
-              }`}
-            >
-              {health.mode === 'mock' ? 'Mock /api/v1' : `API HTTP · ${health.status}`}
-            </span>
+            {apiMode === 'mock' && (
+              <span
+                title="Executando com dados simulados localmente (sem backend real)"
+                className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800"
+              >
+                Modo Mock
+              </span>
+            )}
             <button
               type="button"
               onClick={handleLogout}
