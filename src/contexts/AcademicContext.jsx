@@ -22,10 +22,6 @@ export function AcademicProvider({ children }) {
   const cursosAtivos = useMemo(() => (isProfessor ? cursos : []), [isProfessor, cursos])
   const periodosAtivos = useMemo(() => (isProfessor ? periodos : []), [isProfessor, periodos])
   const turmasAtivas = useMemo(() => (isProfessor ? turmas : []), [isProfessor, turmas])
-  const disciplinasAtivas = useMemo(
-    () => (isProfessor ? disciplinas : []),
-    [isProfessor, disciplinas],
-  )
 
   const cursoId = useMemo(
     () =>
@@ -39,7 +35,7 @@ export function AcademicProvider({ children }) {
     () =>
       periodoIdState && periodosAtivos.some((p) => p.id === periodoIdState)
         ? periodoIdState
-        : periodosAtivos[0]?.id ?? null,
+        : null,
     [periodoIdState, periodosAtivos],
   )
 
@@ -51,6 +47,11 @@ export function AcademicProvider({ children }) {
     [turmaIdState, turmasAtivas],
   )
 
+  const disciplinasAtivas = useMemo(
+    () => (isProfessor && turmaId ? disciplinas : []),
+    [isProfessor, turmaId, disciplinas],
+  )
+
   const disciplinaTurmaId = useMemo(
     () =>
       disciplinaTurmaIdState &&
@@ -60,13 +61,20 @@ export function AcademicProvider({ children }) {
     [disciplinaTurmaIdState, disciplinasAtivas],
   )
 
+  const handleSetCursoId = useCallback((nextCursoId) => {
+    setCursoId(nextCursoId)
+    setPeriodoId(null)
+    setTurmaId(null)
+    setDisciplinaTurmaId(null)
+  }, [])
+
   const carregarBase = useCallback(async (signal) => {
     if (!isProfessor) return
     setLoadingContexto(true)
     setErroContexto(null)
     try {
       const [cursosRes, periodosRes] = await Promise.all([
-        academicoService.listCursos({ page: 0, size: 50 }, signal),
+        academicoService.listCursos({ somenteMeus: true, page: 0, size: 50 }, signal),
         academicoService.listPeriodos(signal),
       ])
       setCursos(cursosRes?.content || [])
@@ -91,7 +99,7 @@ export function AcademicProvider({ children }) {
     if (!cursoId || !isProfessor) return undefined
     const controller = new AbortController()
     academicoService
-      .listTurmasByCurso(cursoId, undefined, controller.signal)
+      .listTurmasByCurso(cursoId, periodoId ? { periodoId } : undefined, controller.signal)
       .then((lista) => {
         if (!controller.signal.aborted) setTurmas(Array.isArray(lista) ? lista : [])
       })
@@ -99,7 +107,7 @@ export function AcademicProvider({ children }) {
         if (error?.name !== 'AbortError') setErroContexto(error)
       })
     return () => controller.abort()
-  }, [cursoId, isProfessor])
+  }, [cursoId, periodoId, isProfessor])
 
   useEffect(() => {
     if (!turmaId || !isProfessor) return undefined
@@ -138,7 +146,7 @@ export function AcademicProvider({ children }) {
         disciplinaAtual,
         loadingContexto,
         erroContexto,
-        setCursoId,
+        setCursoId: handleSetCursoId,
         setTurmaId,
         setDisciplinaTurmaId,
         setPeriodoId,

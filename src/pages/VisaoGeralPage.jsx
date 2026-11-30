@@ -170,13 +170,14 @@ export default function VisaoGeralPage() {
             <div className="mt-4 space-y-3">
               {TIPOS_COMENTARIO.map(({ value, label }) => {
                 const total = ind?.comentariosPorTipo?.[value] || 0
+                const pct = ind?.totalComentarios ? Math.round((total * 100) / ind.totalComentarios) : 0
                 return (
                   <div key={value} className="grid grid-cols-[120px_1fr_28px] items-center gap-3 text-xs">
                     <span className="font-medium text-slate-700">{label}</span>
                     <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                       <div
                         className="h-full rounded-full bg-[#347fe0]"
-                        style={{ width: `${Math.min(100, total * 25)}%` }}
+                        style={{ width: `${pct}%` }}
                       />
                     </div>
                     <strong className="text-right text-slate-800">{total}</strong>
@@ -259,7 +260,7 @@ export default function VisaoGeralPage() {
             <EmptyState title="Nenhuma matrícula encontrada para a turma" />
           </div>
         ) : (
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+          <div className="mt-3 grid max-h-96 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
             {todosAlunosTurma.map((a) => (
               <article key={a.matriculaId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-xs">
                 <div>

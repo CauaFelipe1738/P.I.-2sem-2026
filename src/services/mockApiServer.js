@@ -305,6 +305,10 @@ function filterContextIds(query = {}) {
     const turmaIds = db.turmas.filter((t) => t.cursoId === Number(query.cursoId)).map((t) => t.id)
     dts = dts.filter((dt) => turmaIds.includes(dt.turmaId))
   }
+  if (query.periodoId) {
+    const turmaIdsPeriodo = db.turmas.filter((t) => t.periodoId === Number(query.periodoId)).map((t) => t.id)
+    dts = dts.filter((dt) => turmaIdsPeriodo.includes(dt.turmaId))
+  }
   if (query.turmaId) {
     dts = dts.filter((dt) => dt.turmaId === Number(query.turmaId))
   }
@@ -314,7 +318,14 @@ function filterContextIds(query = {}) {
   return new Set(dts.map((dt) => dt.id))
 }
 
+function matchesMockPeriodoLetivo(dateIso, periodoObj) {
+  if (!periodoObj || !dateIso) return true
+  const d = String(dateIso).slice(0, 10)
+  return d >= periodoObj.dataInicio && d <= periodoObj.dataFim
+}
+
 function computeIndicators(query = {}) {
+  const periodoObj = query.periodoId ? db.periodos.find((p) => p.id === Number(query.periodoId)) || null : null
   const dtIds = filterContextIds(query)
   const aulas = db.aulas.filter(
     (a) =>
@@ -331,7 +342,10 @@ function computeIndicators(query = {}) {
   const avaliacoes = db.avaliacoes.filter(
     (av) =>
       dtIds.has(av.disciplinaTurmaId) &&
-      (!query.periodoId || av.periodoId === Number(query.periodoId)),
+      (!query.periodoId || av.periodoId === Number(query.periodoId)) &&
+      (!query.dataInicio || String(av.dataAvaliacao) >= query.dataInicio) &&
+      (!query.dataFim || String(av.dataAvaliacao) <= query.dataFim) &&
+      (!query.periodo || String(av.dataAvaliacao).startsWith(query.periodo)),
   )
   const avMap = new Map(avaliacoes.map((av) => [av.id, av]))
   const notasRaw = db.alunoAvaliacoes
@@ -345,7 +359,8 @@ function computeIndicators(query = {}) {
     (c) =>
       (c.disciplinaTurmaId === null || dtIds.has(c.disciplinaTurmaId)) &&
       (!query.alunoId || c.alunoId === Number(query.alunoId)) &&
-      (!query.periodo || String(c.dataComentario).startsWith(query.periodo)),
+      (!query.periodo || String(c.dataComentario).startsWith(query.periodo)) &&
+      matchesMockPeriodoLetivo(c.dataComentario, periodoObj),
   )
 
   const alunoIdsComRegistro = [...new Set(freqs.map((f) => f.alunoId))]
@@ -1152,6 +1167,7 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
 
   if (method === 'GET' && cleanPath === '/indicadores/analytics') {
     requireProfessor(user)
+    const periodoObj = query.periodoId ? db.periodos.find((p) => p.id === Number(query.periodoId)) || null : null
     const turmasFiltradas = db.turmas.filter(
       (t) =>
         (!query.cursoId || t.cursoId === Number(query.cursoId)) &&
@@ -1161,19 +1177,31 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
     const pearsonX = []
     const pearsonY = []
     const resumoPorTurma = []
-    const alunosEmRisco = []
+    let alunosEmRisco = []
 
     const perfisBase = []
     for (const turma of turmasFiltradas) {
       const curso = db.cursos.find((c) => c.id === turma.cursoId)
       const dtIds = new Set(db.disciplinasTurma.filter((dt) => dt.turmaId === turma.id).map((dt) => dt.id))
-      const aulaIds = new Set(db.aulas.filter((a) => dtIds.has(a.disciplinaTurmaId)).map((a) => a.id))
+      const aulaIds = new Set(
+        db.aulas
+          .filter((a) => dtIds.has(a.disciplinaTurmaId) && (!query.periodo || a.dataAula.startsWith(query.periodo)))
+          .map((a) => a.id),
+      )
       const freqsTurma = db.frequencias.filter((f) => aulaIds.has(f.aulaId))
       const avMap = new Map(
         db.avaliacoes
-          .filter((av) => dtIds.has(av.disciplinaTurmaId) && (!query.periodoId || av.periodoId === Number(query.periodoId)))
+          .filter(
+            (av) =>
+              dtIds.has(av.disciplinaTurmaId) &&
+              (!query.periodoId || av.periodoId === Number(query.periodoId)) &&
+              (!query.periodo || String(av.dataAvaliacao).startsWith(query.periodo)),
+          )
           .map((av) => [av.id, av]),
       )
+      if (query.periodo && aulaIds.size === 0 && avMap.size === 0) {
+        continue
+      }
       const notasTurma = db.alunoAvaliacoes
         .filter((n) => avMap.has(n.avaliacaoId))
         .map((n) => ({ ...n, valorTotal: avMap.get(n.avaliacaoId).valorTotal, peso: avMap.get(n.avaliacaoId).peso }))
@@ -1208,7 +1236,11 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
           pearsonY.push(mediaAluno)
         }
         const coms = db.comentarios.filter(
-          (c) => c.alunoId === aid && (c.disciplinaTurmaId === null || dtIds.has(c.disciplinaTurmaId)),
+          (c) =>
+            c.alunoId === aid &&
+            (c.disciplinaTurmaId === null || dtIds.has(c.disciplinaTurmaId)) &&
+            (!query.periodo || String(c.dataComentario).startsWith(query.periodo)) &&
+            matchesMockPeriodoLetivo(c.dataComentario, periodoObj),
         )
         const occ = coms.filter((c) => c.classificacao === 'ATENCAO' || c.classificacao === 'NEGATIVO').length
         const pos = coms.filter((c) => c.classificacao === 'POSITIVO').length
@@ -1226,7 +1258,12 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
         })
       }
 
-      const aulasTurma = db.aulas.filter((a) => dtIds.has(a.disciplinaTurmaId) && a.status !== 'CANCELADA')
+      const aulasTurma = db.aulas.filter(
+        (a) =>
+          dtIds.has(a.disciplinaTurmaId) &&
+          a.status !== 'CANCELADA' &&
+          (!query.periodo || a.dataAula.startsWith(query.periodo)),
+      )
       const aulasRealizadas = aulasTurma.filter((a) => a.status === 'REALIZADA').length
       resumoPorTurma.push({
         turmaId: turma.id,
@@ -1348,6 +1385,10 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
       })
     }
 
+    if (query.alunoId) {
+      alunosEmRisco = alunosEmRisco.filter((a) => a.alunoId === Number(query.alunoId))
+    }
+
     alunosEmRisco.sort((a, b) => b.riskScore - a.riskScore || a.alunoNome.localeCompare(b.alunoNome, 'pt-BR'))
     return {
       correlacaoFrequenciaNota,
@@ -1366,6 +1407,7 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
   if (method === 'GET' && cleanPath === '/relatorios/academico') {
     requireProfessor(user)
     const indicadores = computeIndicators(query)
+    const periodoObj = query.periodoId ? db.periodos.find((p) => p.id === Number(query.periodoId)) || null : null
     const dtIds = filterContextIds(query)
     const aulas = db.aulas.filter(
       (a) => dtIds.has(a.disciplinaTurmaId) && (!query.periodo || a.dataAula.startsWith(query.periodo)),
@@ -1386,7 +1428,12 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
         }
       })
 
-    const avaliacoes = db.avaliacoes.filter((av) => dtIds.has(av.disciplinaTurmaId))
+    const avaliacoes = db.avaliacoes.filter(
+      (av) =>
+        dtIds.has(av.disciplinaTurmaId) &&
+        (!query.periodoId || av.periodoId === Number(query.periodoId)) &&
+        (!query.periodo || String(av.dataAvaliacao).startsWith(query.periodo)),
+    )
     const avMap = new Map(avaliacoes.map((av) => [av.id, av]))
     const notas = db.alunoAvaliacoes
       .filter((n) => avMap.has(n.avaliacaoId) && (!query.alunoId || n.alunoId === Number(query.alunoId)))
@@ -1410,7 +1457,8 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
         (c) =>
           (c.disciplinaTurmaId === null || dtIds.has(c.disciplinaTurmaId)) &&
           (!query.alunoId || c.alunoId === Number(query.alunoId)) &&
-          (!query.periodo || String(c.dataComentario).startsWith(query.periodo)),
+          (!query.periodo || String(c.dataComentario).startsWith(query.periodo)) &&
+          matchesMockPeriodoLetivo(c.dataComentario, periodoObj),
       )
       .map((c) => {
         const dt = c.disciplinaTurmaId

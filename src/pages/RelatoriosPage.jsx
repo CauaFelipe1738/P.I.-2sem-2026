@@ -3,7 +3,7 @@ import { useAcademic } from '../contexts/AcademicContext.jsx'
 import { useApiQuery } from '../hooks/useApiQuery.js'
 import * as academicoService from '../services/academicoService.js'
 import * as indicadoresService from '../services/indicadoresService.js'
-import { STATUS_PRESENCA_LABELS } from '../utils/checklists.js'
+import { MESES_PERIODO_OPCOES, STATUS_PRESENCA_LABELS } from '../utils/checklists.js'
 import {
   buildAcademicReportCsv,
   formatarNota,
@@ -13,10 +13,22 @@ import MetricCard from '../components/ui/MetricCard.jsx'
 import { EmptyState, ErrorBanner, LoadingState, StatusBadge } from '../components/ui/StateViews.jsx'
 
 export default function RelatoriosPage() {
-  const { cursoId, turmaId, disciplinaTurmaId, cursoAtual } = useAcademic()
-  const [alunoId, setAlunoId] = useState('')
+  const { cursoId, turmaId, disciplinaTurmaId, periodoId, periodos, setPeriodoId, cursoAtual } = useAcademic()
+  const [alunoFiltro, setAlunoFiltro] = useState({ turmaId: null, id: '' })
   const [mesPeriodo, setMesPeriodo] = useState('')
   const [aviso, setAviso] = useState('')
+  const alunoId = alunoFiltro.turmaId === turmaId ? alunoFiltro.id : ''
+  const temFiltrosAtivos = Boolean(periodoId || alunoId || mesPeriodo)
+
+  function setAlunoId(id) {
+    setAlunoFiltro({ turmaId, id })
+  }
+
+  function limparFiltros() {
+    setPeriodoId(null)
+    setAlunoFiltro({ turmaId, id: '' })
+    setMesPeriodo('')
+  }
 
   const alunosQuery = useApiQuery(
     (signal) => academicoService.listAlunosByTurma(turmaId, undefined, signal),
@@ -31,12 +43,13 @@ export default function RelatoriosPage() {
           cursoId,
           turmaId,
           disciplinaTurmaId,
+          periodoId: periodoId || undefined,
           alunoId: alunoId || undefined,
           periodo: mesPeriodo || undefined,
         },
         signal,
       ),
-    [cursoId, turmaId, disciplinaTurmaId, alunoId, mesPeriodo],
+    [cursoId, turmaId, disciplinaTurmaId, periodoId, alunoId, mesPeriodo],
     { enabled: Boolean(cursoId) },
   )
 
@@ -92,7 +105,21 @@ export default function RelatoriosPage() {
           </div>
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <label className="text-xs font-semibold text-slate-600">
+            Período letivo
+            <select
+              aria-label="Período letivo"
+              value={periodoId || ''}
+              onChange={(e) => setPeriodoId(e.target.value ? Number(e.target.value) : null)}
+              className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm font-normal"
+            >
+              <option value="">Todos os períodos</option>
+              {periodos.map((p) => (
+                <option key={p.id} value={p.id}>{p.nomePeriodo}</option>
+              ))}
+            </select>
+          </label>
           <label className="text-xs font-semibold text-slate-600">
             Aluno
             <select
@@ -107,15 +134,32 @@ export default function RelatoriosPage() {
             </select>
           </label>
           <label className="text-xs font-semibold text-slate-600">
-            Mês de referência
-            <input
-              type="month"
+            Mês/período de referência
+            <select
+              aria-label="Mês/período de referência"
               value={mesPeriodo}
               onChange={(e) => setMesPeriodo(e.target.value)}
               className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm font-normal"
-            />
+            >
+              <option value="">Todos os meses</option>
+              {MESES_PERIODO_OPCOES.map((m) => (
+                <option key={m.value} value={m.value}>{m.label}</option>
+              ))}
+            </select>
           </label>
         </div>
+
+        {temFiltrosAtivos && (
+          <div className="mt-3 flex justify-end">
+            <button
+              type="button"
+              onClick={limparFiltros}
+              className="text-xs font-semibold text-[#1767d2] hover:underline"
+            >
+              Limpar filtros
+            </button>
+          </div>
+        )}
 
         {aviso && <p role="status" className="mt-3 text-xs font-semibold text-emerald-700">{aviso}</p>}
       </section>
