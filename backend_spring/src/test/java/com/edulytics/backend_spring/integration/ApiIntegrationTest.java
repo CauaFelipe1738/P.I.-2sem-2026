@@ -181,14 +181,14 @@ class ApiIntegrationTest {
         mockMvc.perform(get("/api/v1/alunos")
                 .header("Authorization", "Bearer " + profToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalElements").value(4))
+            .andExpect(jsonPath("$.totalElements").value(16))
             .andExpect(jsonPath("$.content[0].nomeCompleto").exists())
             .andExpect(jsonPath("$.content[0].turmaIds").isArray());
 
         mockMvc.perform(get("/api/v1/alunos?turmaId=1")
                 .header("Authorization", "Bearer " + profToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalElements").value(3));
+            .andExpect(jsonPath("$.totalElements").value(8));
 
         mockMvc.perform(get("/api/v1/auditoria")
                 .header("Authorization", "Bearer " + profToken))
