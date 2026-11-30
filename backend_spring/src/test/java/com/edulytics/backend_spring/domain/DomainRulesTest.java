@@ -65,11 +65,20 @@ class DomainRulesTest {
 
         // ALU-003, ALU-007, ALU-008
         Matricula mTrancar = new Matricula(3L, 1L, entrada);
+        assertThrows(DomainRuleException.class, mTrancar::reativar);
         mTrancar.trancar();
         assertEquals(Matricula.Status.TRANCADA, mTrancar.getStatus());
         assertThrows(DomainRuleException.class, mTrancar::concluir);
+        mTrancar.reativar();
+        assertEquals(Matricula.Status.ATIVA, mTrancar.getStatus());
+        mTrancar.trancar();
         assertDoesNotThrow(() -> mTrancar.cancelar(desligamento));
         assertEquals(Matricula.Status.CANCELADA, mTrancar.getStatus());
+        mTrancar.reativar();
+        assertEquals(Matricula.Status.ATIVA, mTrancar.getStatus());
+        assertNull(mTrancar.getDataDesligamento());
+        mConcluir.reativar();
+        assertEquals(Matricula.Status.ATIVA, mConcluir.getStatus());
     }
 
     @Test

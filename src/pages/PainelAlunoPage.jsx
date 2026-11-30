@@ -155,7 +155,7 @@ export default function PainelAlunoPage() {
                 {dados.notas?.length === 0 ? (
                   <div className="mt-3"><EmptyState title="Nenhuma avaliação lançada" /></div>
                 ) : (
-                  <ul className="mt-3 space-y-2 text-xs">
+                  <ul className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1 text-xs">
                     {dados.notas.map((n) => (
                       <li key={n.id} className="rounded-lg border border-slate-200 p-3">
                         <div className="flex items-center justify-between">
@@ -206,7 +206,7 @@ export default function PainelAlunoPage() {
               {dados.comentarios?.length === 0 ? (
                 <div className="mt-3"><EmptyState title="Nenhuma observação compartilhada até o momento" /></div>
               ) : (
-                <div className="mt-3 space-y-2">
+                <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
                   {dados.comentarios.map((c) => (
                     <article key={c.id} className="rounded-lg border border-slate-200 p-3 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">

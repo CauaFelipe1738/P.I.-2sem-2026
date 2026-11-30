@@ -547,8 +547,14 @@ export async function handleMockRequest({ method = 'GET', path, query = {}, body
         throw problem(422, 'Transição inválida', `Matrícula ${mat.status} não pode ser trancada.`)
       }
       mat.status = 'TRANCADA'
+    } else if (acao === 'REATIVAR') {
+      if (mat.status === 'ATIVA') {
+        throw problem(422, 'Transição inválida', 'Matrícula já está ativa.')
+      }
+      mat.status = 'ATIVA'
+      mat.dataDesligamento = null
     } else {
-      throw problem(422, 'Ação inválida', 'Informe CONCLUIR, CANCELAR ou TRANCAR.')
+      throw problem(422, 'Ação inválida', 'Informe CONCLUIR, CANCELAR, TRANCAR ou REATIVAR.')
     }
     saveDb()
     return mat

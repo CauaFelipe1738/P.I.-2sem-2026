@@ -370,39 +370,41 @@ export default function DesempenhoPage() {
               {analytics.resumoPorTurma?.length === 0 ? (
                 <EmptyState title="Sem dados por turma para o curso selecionado" />
               ) : (
-                analytics.resumoPorTurma.map((t) => {
-                  const taxa = typeof t.taxaFrequenciaMedia === 'number' ? t.taxaFrequenciaMedia : 0
-                  return (
-                    <article key={t.turmaId} className="space-y-1.5 rounded-lg border border-slate-200 p-3 text-xs">
-                      <div className="flex items-center justify-between">
-                        <strong className="text-sm text-[#10213a]">{t.turmaNome}</strong>
-                        <span className="text-slate-600">
-                          {t.totalAlunos} aluno(s) · Média {formatarNota(t.mediaNotasPonderada)}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                        <span>Frequência média: {formatarPercentual(t.taxaFrequenciaMedia)}</span>
-                        <span>Abaixo de 75%: {formatarPercentual(t.percentualAbaixo75)}</span>
-                        {t.taxaAderenciaAulas !== null && t.taxaAderenciaAulas !== undefined && (
-                          <span>Aderência de aulas: {formatarPercentual(t.taxaAderenciaAulas)}</span>
-                        )}
-                      </div>
-                      <div
-                        role="progressbar"
-                        aria-label={`Frequência da turma ${t.turmaNome}`}
-                        aria-valuenow={taxa}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        className="h-2 overflow-hidden rounded-full bg-slate-100"
-                      >
+                <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
+                  {analytics.resumoPorTurma.map((t) => {
+                    const taxa = typeof t.taxaFrequenciaMedia === 'number' ? t.taxaFrequenciaMedia : 0
+                    return (
+                      <article key={t.turmaId} className="space-y-1.5 rounded-lg border border-slate-200 p-3 text-xs">
+                        <div className="flex items-center justify-between">
+                          <strong className="text-sm text-[#10213a]">{t.turmaNome}</strong>
+                          <span className="text-slate-600">
+                            {t.totalAlunos} aluno(s) · Média {formatarNota(t.mediaNotasPonderada)}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span>Frequência média: {formatarPercentual(t.taxaFrequenciaMedia)}</span>
+                          <span>Abaixo de 75%: {formatarPercentual(t.percentualAbaixo75)}</span>
+                          {t.taxaAderenciaAulas !== null && t.taxaAderenciaAulas !== undefined && (
+                            <span>Aderência de aulas: {formatarPercentual(t.taxaAderenciaAulas)}</span>
+                          )}
+                        </div>
                         <div
-                          className={`h-full rounded-full ${taxa < CORTE_PRESENCA_PERCENTUAL ? 'bg-rose-500' : 'bg-[#2875df]'}`}
-                          style={{ width: `${Math.min(100, taxa)}%` }}
-                        />
-                      </div>
-                    </article>
-                  )
-                })
+                          role="progressbar"
+                          aria-label={`Frequência da turma ${t.turmaNome}`}
+                          aria-valuenow={taxa}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          className="h-2 overflow-hidden rounded-full bg-slate-100"
+                        >
+                          <div
+                            className={`h-full rounded-full ${taxa < CORTE_PRESENCA_PERCENTUAL ? 'bg-rose-500' : 'bg-[#2875df]'}`}
+                            style={{ width: `${Math.min(100, taxa)}%` }}
+                          />
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
               )}
             </div>
 

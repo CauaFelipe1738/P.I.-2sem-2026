@@ -513,7 +513,7 @@ export default function AprendizagemPage() {
           ) : comentarios.length === 0 ? (
             <div className="mt-3"><EmptyState title="Nenhum comentário encontrado" /></div>
           ) : (
-            <div className="mt-3 space-y-3">
+            <div className="mt-3 max-h-[420px] space-y-3 overflow-y-auto pr-1">
               {comentarios.map((c) => (
                 <article key={c.id} className="rounded-lg border border-slate-200 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -571,7 +571,7 @@ export default function AprendizagemPage() {
           ) : planos.length === 0 ? (
             <div className="mt-3"><EmptyState title="Nenhum plano cadastrado" /></div>
           ) : (
-            <div className="mt-3 space-y-3">
+            <div className="mt-3 max-h-[420px] space-y-3 overflow-y-auto pr-1">
               {planos.map((p) => (
                 <article key={p.id} className="rounded-lg border border-slate-200 p-3">
                   <div className="flex items-center justify-between gap-2">
