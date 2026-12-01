@@ -1,0 +1,11 @@
+title = "EDULYTICS Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Permite apenas templates vazios de variaveis (.env.*.example) sem segredos reais"
+paths = [
+  '''(^|/)infra/aws/\.env\.ec2\.example$''',
+  '''(^|/)\.env\.example$''',
+]

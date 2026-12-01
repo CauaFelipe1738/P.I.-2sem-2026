@@ -156,6 +156,23 @@ export default function AvaliacoesPage() {
     }
   }
 
+  async function excluirAvaliacao(av) {
+    if (typeof window !== 'undefined' && !window.confirm(`Deseja excluir a avaliação "${av.nomeAvaliacao}" e suas notas?`)) {
+      return
+    }
+    setErro(null)
+    setMensagem('')
+    try {
+      await avaliacoesService.deleteAvaliacao(av.id)
+      if (editingAvaliacaoId === av.id) cancelarEdicaoAvaliacao()
+      if (avaliacaoId === av.id) setAvaliacaoId(null)
+      setMensagem('Avaliação excluída com sucesso.')
+      await avaliacoesQuery.refetch()
+    } catch (error) {
+      setErro(error)
+    }
+  }
+
   async function salvarNotaAluno(alunoId) {
     if (!avSelecionada) return
     setErro(null)
@@ -314,7 +331,7 @@ export default function AvaliacoesPage() {
             ) : avaliacoes.length === 0 ? (
               <p className="py-4 text-xs text-slate-500">Nenhuma avaliação nesta disciplina.</p>
             ) : (
-              <div className="mt-3 space-y-2">
+              <div className="mt-3 max-h-[360px] space-y-2 overflow-y-auto pr-1">
                 {avaliacoes.map((av) => (
                   <article
                     key={av.id}
@@ -338,6 +355,13 @@ export default function AvaliacoesPage() {
                         className="font-semibold text-slate-600 hover:underline"
                       >
                         Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => excluirAvaliacao(av)}
+                        className="font-semibold text-rose-700 hover:underline"
+                      >
+                        Excluir
                       </button>
                       {av.status !== 'CORRIGIDA' && av.status !== 'CANCELADA' && (
                         <button
@@ -375,7 +399,7 @@ export default function AvaliacoesPage() {
           ) : alunos.length === 0 ? (
             <EmptyState title="Turma sem alunos matriculados" />
           ) : (
-            <div className="space-y-3">
+            <div className="max-h-[480px] space-y-3 overflow-y-auto pr-1">
               {alunos.map((aluno) => {
                 const draft = notasDraft[aluno.alunoId] || { nota: '', observacao: '' }
                 const key = `${avaliacaoId}:${aluno.alunoId}`

@@ -15,28 +15,28 @@ export default function CursosProfessorPage() {
   const [status, setStatus] = useState('Todos')
   const [sort, setSort] = useState('nome_asc')
   const [page, setPage] = useState(0)
-  const [somenteMeus, setSomenteMeus] = useState(false)
   const [buscaAluno, setBuscaAluno] = useState('')
   const [verTodosAlunos, setVerTodosAlunos] = useState(false)
 
   const cursosQuery = useApiQuery(
     (signal) =>
       academicoService.listCursos(
-        { q: busca, status, sort, somenteMeus, page, size: 4 },
+        { q: busca, status, sort, somenteMeus: true, page, size: 6 },
         signal,
       ),
-    [busca, status, sort, somenteMeus, page],
+    [busca, status, sort, page],
   )
 
   const alunosQuery = useApiQuery(
-    (signal) => academicoService.listAlunos({ q: buscaAluno, page: 0, size: 30 }, signal),
+    (signal) => academicoService.listAlunos({ q: buscaAluno, page: 0, size: 100 }, signal),
     [buscaAluno],
   )
 
   const cursos = cursosQuery.data?.content || []
   const totalPages = cursosQuery.data?.totalPages || 1
   const alunos = alunosQuery.data?.content || []
-  const listaAlunos = verTodosAlunos ? alunos : alunos.slice(0, 6)
+  const totalAlunos = alunosQuery.data?.totalElements ?? alunos.length
+  const listaAlunos = verTodosAlunos ? alunos : alunos.slice(0, 8)
 
   function abrirCurso(curso) {
     setCursoId(curso.id)
@@ -102,19 +102,6 @@ export default function CursosProfessorPage() {
           </label>
         </div>
 
-        <label className="mb-3 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#d9e1eb] bg-white px-3 py-2 text-xs font-medium text-slate-600">
-          <input
-            type="checkbox"
-            checked={somenteMeus}
-            onChange={(e) => {
-              setSomenteMeus(e.target.checked)
-              setPage(0)
-            }}
-            className="size-4 accent-[#2875df]"
-          />
-          Mostrar apenas cursos com turmas sob minha responsabilidade
-        </label>
-
         {cursosQuery.loading && <LoadingState label="Carregando cursos..." />}
         {cursosQuery.error && <ErrorBanner error={cursosQuery.error} onRetry={cursosQuery.refetch} />}
 
@@ -170,7 +157,7 @@ export default function CursosProfessorPage() {
         <section className="rounded-xl border border-[#d9e1eb] bg-white p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-[#10213a]">Alunos matriculados</h3>
-            <span className="text-xs text-slate-500">{alunos.length} registros</span>
+            <span className="text-xs text-slate-500">{totalAlunos} registros</span>
           </div>
 
           <label className="mt-3 block">
@@ -188,7 +175,7 @@ export default function CursosProfessorPage() {
 
           {!alunosQuery.loading && !alunosQuery.error && (
             <>
-              <ul className="mt-3 divide-y divide-slate-100">
+              <ul className={`mt-3 divide-y divide-slate-100 ${verTodosAlunos ? 'max-h-[480px] overflow-y-auto pr-1' : ''}`}>
                 {listaAlunos.map((aluno) => {
                   const iniciais = aluno.nomeCompleto
                     .split(' ')
@@ -212,13 +199,13 @@ export default function CursosProfessorPage() {
                   <li className="py-5 text-center text-xs text-slate-500">Nenhum aluno encontrado.</li>
                 )}
               </ul>
-              {alunos.length > 6 && (
+              {alunos.length > 8 && (
                 <button
                   type="button"
                   onClick={() => setVerTodosAlunos((v) => !v)}
                   className="mt-2 text-xs font-semibold text-[#1767d2] hover:underline"
                 >
-                  {verTodosAlunos ? 'Mostrar menos' : `Ver todos (${alunos.length}) →`}
+                  {verTodosAlunos ? 'Mostrar menos' : `Ver todos (${totalAlunos}) →`}
                 </button>
               )}
             </>

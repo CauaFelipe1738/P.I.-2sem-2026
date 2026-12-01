@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import menuIcon from '../../assets/menu-aberto.png'
 import visaoIcon from '../../assets/visaogeral.png'
@@ -8,8 +8,8 @@ import frequenciaIcon from '../../assets/frequencia.png'
 import aprenderIcon from '../../assets/aprender.png'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import { useAcademic } from '../../contexts/AcademicContext.jsx'
-import { getApiBaseUrl, getApiMode, setRuntimeTransport } from '../../services/apiClient.js'
-import { checkApiHealth } from '../../services/healthService.js'
+import { getApiMode } from '../../services/apiClient.js'
+import { fetchApiInfo } from '../../services/healthService.js'
 
 const NAV_ITEMS = [
   { to: '/professor/cursos', label: 'Cursos', icone: aprenderIcon },
@@ -23,12 +23,8 @@ const NAV_ITEMS = [
 
 export default function AppShell({ children, showContextBar = true }) {
   const [menuAberto, setMenuAberto] = useState(false)
-  const [apiMode, setApiMode] = useState(() => getApiMode())
-  const [health, setHealth] = useState(() => ({
-    status: getApiMode() === 'mock' ? 'UP' : 'CHECKING',
-    mode: getApiMode(),
-    latencyMs: null,
-  }))
+  const apiMode = getApiMode()
+  const [apiInfo, setApiInfo] = useState(null)
   const { usuario, logout } = useAuth()
   const {
     cursos,
@@ -43,34 +39,17 @@ export default function AppShell({ children, showContextBar = true }) {
   } = useAcademic()
   const navigate = useNavigate()
   const location = useLocation()
-  const hasHttpBase = Boolean(getApiBaseUrl())
-
-  const refreshHealth = useCallback(async (signal) => {
-    try {
-      const result = await checkApiHealth({ signal })
-      setHealth(result)
-      setApiMode(result.mode)
-    } catch (err) {
-      if (err?.name !== 'AbortError') {
-        setHealth({ status: 'DOWN', mode: getApiMode(), latencyMs: null })
-      }
-    }
-  }, [])
 
   useEffect(() => {
+    if (apiMode !== 'http') return undefined
     const controller = new AbortController()
-    checkApiHealth({ signal: controller.signal })
-      .then((result) => {
-        setHealth(result)
-        setApiMode(result.mode)
+    fetchApiInfo({ signal: controller.signal })
+      .then((info) => {
+        if (!controller.signal.aborted) setApiInfo(info)
       })
-      .catch((err) => {
-        if (err?.name !== 'AbortError') {
-          setHealth({ status: 'DOWN', mode: getApiMode(), latencyMs: null })
-        }
-      })
+      .catch(() => {})
     return () => controller.abort()
-  }, [])
+  }, [apiMode])
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -86,35 +65,6 @@ export default function AppShell({ children, showContextBar = true }) {
     await logout()
     navigate('/login', { replace: true })
   }
-
-  async function handleToggleTransport() {
-    if (!hasHttpBase) {
-      await refreshHealth()
-      return
-    }
-    const nextMode = apiMode === 'http' ? 'mock' : 'http'
-    setRuntimeTransport(nextMode)
-    setApiMode(nextMode)
-    await refreshHealth()
-  }
-
-  const badgeTone =
-    apiMode === 'mock'
-      ? 'bg-blue-50 text-blue-700 hover:bg-blue-100'
-      : health.status === 'UP'
-        ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-        : health.status === 'CHECKING'
-          ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
-          : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
-
-  const badgeLabel =
-    apiMode === 'mock'
-      ? 'Mock /api/v1'
-      : health.status === 'UP'
-        ? `API HTTP · UP${health.latencyMs ? ` (${health.latencyMs}ms)` : ''}`
-        : health.status === 'CHECKING'
-          ? 'API HTTP · Verificando'
-          : 'API HTTP · DOWN'
 
   const iniciais = (usuario?.nomeCompleto || 'ED')
     .split(' ')
@@ -157,19 +107,14 @@ export default function AppShell({ children, showContextBar = true }) {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleToggleTransport}
-            aria-label="Verificar ou alternar transporte da API"
-            title={
-              hasHttpBase
-                ? 'Clique para alternar entre HTTP real e Mock /api/v1'
-                : 'Clique para verificar status do adaptador /api/v1'
-            }
-            className={`hidden rounded-full px-2.5 py-1 text-[11px] font-semibold transition sm:inline-flex ${badgeTone}`}
-          >
-            {badgeLabel}
-          </button>
+          {apiMode === 'mock' && (
+            <span
+              title="Executando com dados simulados localmente (sem backend real)"
+              className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800"
+            >
+              Modo Mock
+            </span>
+          )}
           <button
             type="button"
             onClick={handleLogout}
@@ -316,6 +261,14 @@ export default function AppShell({ children, showContextBar = true }) {
       )}
 
       <div className="app-content mx-auto max-w-[1500px]">{children}</div>
+
+      <footer className="mx-auto mt-6 flex max-w-[1500px] flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 text-[11px] text-slate-500">
+        <span>EDULYTICS · Sistema de Monitoramento Acadêmico</span>
+        <span>
+          Frontend v1.1.0
+          {apiInfo?.app?.version ? ` · API v${apiInfo.app.version}` : apiInfo?.build?.version ? ` · API v${apiInfo.build.version}` : ''}
+        </span>
+      </footer>
     </main>
   )
 }

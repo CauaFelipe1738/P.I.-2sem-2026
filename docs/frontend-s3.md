@@ -6,13 +6,11 @@ Disponibilizar o frontend do sistema Monitoramento Acadêmico na infraestrutura 
 
 ## 2. Infraestrutura
 
-- Provedor: AWS Academy Learner Lab.
-- Serviço: Amazon S3.
-- Região: us-east-1.
-- Bucket: monitoramento-academico-frontend-2026.
-- Tecnologia: React e Vite.
-- Data do deploy: 23/11/2026.
-- Endpoint: INSERIR_URL_DO_SITE.
+- Provedor: AWS Academy Learner Lab (`us-east-1`, conta `301771136171`).
+- Hospedagem estática S3: bucket `edulytics-frontend-301771136171` (endpoint S3: `http://edulytics-frontend-301771136171.s3-website-us-east-1.amazonaws.com`, além do bucket histórico `monitoramento-academico-frontend-2026`).
+- Endpoint público principal **HTTPS** (SPA + API na mesma origem via Nginx TLS + Let's Encrypt na EC2): `https://54-87-140-243.sslip.io`
+- Tecnologia: React 19 + Vite 8 + Nginx Reverse Proxy HTTPS.
+- Data da validação integrada em produção: 29/11/2026.
 
 ## 3. Processo de build
 
@@ -36,19 +34,15 @@ O processo gerou a pasta `dist`, contendo os arquivos estáticos necessários pa
 
 ## 5. Validação
 
-A compilação foi concluída com sucesso e o frontend foi acessado pelo navegador através do endpoint do Amazon S3.
-
-A integração com o backend e o banco de dados ainda precisa ser validada.
+A compilação foi concluída com sucesso (`npm run build`), o bundle foi publicado no Amazon S3 (`HTTP 200` no endpoint S3) e a entrega completa em **HTTPS** (`https://54-87-140-243.sslip.io`, com certificado Let's Encrypt válido até `2027-02-27`) foi validada de ponta a ponta contra o backend Spring Boot (`v1.1.0`) e Amazon RDS PostgreSQL `17.11` via `npm run test:smoke:cloud` (6/6 etapas aprovadas).
 
 ## 6. Segurança e limitações
 
-A configuração do CloudFront foi tentada, mas não foi concluída devido às restrições de permissões da AWS Academy para criação de Origin Access Control.
+Na política IAM do AWS Academy Learner Lab (`voclabs`), ações do **Amazon CloudFront** (`cloudfront:ListDistributions` e criação de OAC) retornam `AccessDenied`.
 
-Como alternativa, foi utilizada a hospedagem estática do S3, que disponibiliza o site por HTTP.
-
-O ambiente é destinado à demonstração acadêmica e não deve receber credenciais reais ou dados sensíveis enquanto não possuir HTTPS.
-
-A instalação das dependências identificou cinco vulnerabilidades reportadas pelo npm, pendentes de análise.
+Como contorno arquitetural sem *Mixed Content*:
+1. O bucket S3 (`edulytics-frontend-301771136171`) mantém hospedagem estática com SSE-S3 (`AES256`) e policy restrita a `s3:GetObject`, com ACLs bloqueadas.
+2. O acesso público principal dos usuários ocorre integralmente em **HTTPS** via **Nginx Proxy Reverso (`nginx.ec2.conf`)** na Amazon EC2 (`https://54-87-140-243.sslip.io`), que entrega os estáticos da SPA com fallback para `/index.html` e faz o roteamento `/api/*` e `/actuator/*` para o Spring Boot sem expor a porta `8080`.
 
 ## 7. Atualização do frontend
 

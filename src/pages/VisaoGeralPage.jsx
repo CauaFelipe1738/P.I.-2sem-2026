@@ -58,6 +58,7 @@ export default function VisaoGeralPage() {
       await academicoService.updateMatriculaStatus(aluno.matriculaId, acao)
       setAvisoMatricula(`Matrícula de ${aluno.nomeCompleto} atualizada (${acao}).`)
       alunosQuery.refetch()
+      indicadoresQuery.refetch()
     } catch (error) {
       setErroMatricula(error)
     }
@@ -170,13 +171,14 @@ export default function VisaoGeralPage() {
             <div className="mt-4 space-y-3">
               {TIPOS_COMENTARIO.map(({ value, label }) => {
                 const total = ind?.comentariosPorTipo?.[value] || 0
+                const pct = ind?.totalComentarios ? Math.round((total * 100) / ind.totalComentarios) : 0
                 return (
                   <div key={value} className="grid grid-cols-[120px_1fr_28px] items-center gap-3 text-xs">
                     <span className="font-medium text-slate-700">{label}</span>
                     <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                       <div
                         className="h-full rounded-full bg-[#347fe0]"
-                        style={{ width: `${Math.min(100, total * 25)}%` }}
+                        style={{ width: `${pct}%` }}
                       />
                     </div>
                     <strong className="text-right text-slate-800">{total}</strong>
@@ -212,7 +214,7 @@ export default function VisaoGeralPage() {
               />
             </div>
           ) : (
-            <div className="mt-2 divide-y divide-slate-100">
+            <div className="mt-2 max-h-80 divide-y divide-slate-100 overflow-y-auto pr-1">
               {comentarios.map((obs) => (
                 <article key={obs.id} className="py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -259,7 +261,7 @@ export default function VisaoGeralPage() {
             <EmptyState title="Nenhuma matrícula encontrada para a turma" />
           </div>
         ) : (
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+          <div className="mt-3 grid max-h-96 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
             {todosAlunosTurma.map((a) => (
               <article key={a.matriculaId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-xs">
                 <div>
@@ -295,6 +297,15 @@ export default function VisaoGeralPage() {
                       className="rounded border border-rose-300 bg-rose-50 px-2.5 py-1 font-semibold text-rose-700 hover:bg-rose-100"
                     >
                       Cancelar
+                    </button>
+                  )}
+                  {a.statusMatricula !== 'ATIVA' && (
+                    <button
+                      type="button"
+                      onClick={() => alterarStatusMatricula(a, 'REATIVAR')}
+                      className="rounded border border-blue-300 bg-blue-50 px-2.5 py-1 font-semibold text-[#1767d2] hover:bg-blue-100"
+                    >
+                      Reativar
                     </button>
                   )}
                 </div>

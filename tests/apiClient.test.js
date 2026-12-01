@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import test, { afterEach } from 'node:test'
 import {
   ApiError,
+  buildUrl,
   getApiMode,
+  getDefaultApiMode,
+  isConnectionFailureError,
   request,
   requestRoot,
   setRuntimeTransport,
@@ -113,4 +116,51 @@ test('apiClient rejeita com ApiError 408 em timeout e requestRoot chama rota sem
     () => request('/lento', { timeoutMs: 25 }),
     (err) => err instanceof ApiError && err.status === 408,
   )
+})
+
+test('getApiMode respeita VITE_API_MODE=http em mesma origem sem VITE_API_URL e VITE_API_MODE=mock', () => {
+  const prevMode = process.env.VITE_API_MODE
+  const prevUrl = process.env.VITE_API_URL
+  setRuntimeTransport(null)
+
+  try {
+    process.env.VITE_API_MODE = 'http'
+    delete process.env.VITE_API_URL
+    assert.equal(getApiMode(), 'http')
+    assert.equal(buildUrl('/cursos'), '/api/v1/cursos')
+
+    process.env.VITE_API_MODE = 'mock'
+    assert.equal(getApiMode(), 'mock')
+  } finally {
+    if (prevMode === undefined) delete process.env.VITE_API_MODE
+    else process.env.VITE_API_MODE = prevMode
+
+    if (prevUrl === undefined) delete process.env.VITE_API_URL
+    else process.env.VITE_API_URL = prevUrl
+  }
+})
+
+test('getApiMode suporta query string ?mode=mock|http|auto e isConnectionFailureError identifica falhas de rede', () => {
+  const prevMode = process.env.VITE_API_MODE
+  setRuntimeTransport(null)
+  process.env.VITE_API_MODE = 'http'
+
+  try {
+    assert.equal(getDefaultApiMode(), 'http')
+
+    globalThis.window = { location: { search: '?mode=mock' } }
+    assert.equal(getApiMode(), 'mock')
+
+    globalThis.window = { location: { search: '?mode=auto' } }
+    assert.equal(getApiMode(), 'http')
+
+    assert.equal(isConnectionFailureError({ status: 0 }), true)
+    assert.equal(isConnectionFailureError({ status: 408 }), true)
+    assert.equal(isConnectionFailureError({ status: 503 }), true)
+    assert.equal(isConnectionFailureError({ status: 401 }), false)
+    assert.equal(isConnectionFailureError({ status: 422 }), false)
+  } finally {
+    if (prevMode === undefined) delete process.env.VITE_API_MODE
+    else process.env.VITE_API_MODE = prevMode
+  }
 })

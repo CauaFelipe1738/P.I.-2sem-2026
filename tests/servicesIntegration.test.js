@@ -154,3 +154,91 @@ test('Comentários LGPD ocultam visivelAluno=false do Painel do Aluno e isolam r
   assert.ok(meu.comentarios.every((c) => c.visivelAluno === true))
   assert.equal(meu.comentarios.some((c) => c.tipo === 'SAUDE'), false)
 })
+
+test('Regras #133/#134, #136/#137, #138 (DELETE) e importação CSV funcionam via serviços no modo mock', async () => {
+  await authService.login({ email: 'ana@exemplo.com', senha: '123456' })
+
+  // #134: FALTA_JUSTIFICADA sem justificativa -> 422
+  await assert.rejects(
+    () =>
+      aulasService.saveFrequenciasEmLote(1, [
+        { alunoId: 1, statusPresenca: 'FALTA_JUSTIFICADA', justificativa: '   ' },
+      ]),
+    (err) => err.status === 422,
+  )
+
+  // #137: Comentário SAUDE com visivelAluno=true é salvo como false
+  const comSaude = await comentariosService.createComentario({
+    alunoId: 1,
+    disciplinaTurmaId: 1,
+    titulo: 'Sigilo Mock #137',
+    tipo: 'SAUDE',
+    classificacao: 'ATENCAO',
+    descricao: 'Restrito docente.',
+    visivelAluno: true,
+  })
+  assert.equal(comSaude.visivelAluno, false)
+
+  // Importação CSV com aceitos + rejeitados
+  const importRes = await aulasService.importarFrequenciasCsv(
+    'aula_id,aluno_id,status_presenca,justificativa,observacao\n1,2,ATRASO,Transito,Mock\n1,3,FALTA_JUSTIFICADA,,Sem texto',
+    'mock.csv',
+  )
+  assert.equal(importRes.totalLinhas, 2)
+  assert.equal(importRes.aceitos, 1)
+  assert.equal(importRes.rejeitados, 1)
+
+  // #138: DELETE aula, avaliação, comentário e plano
+  const aulaTmp = await aulasService.createAula({
+    disciplinaTurmaId: 1,
+    dataAula: '2026-06-15',
+    horarioInicio: '19:00',
+    horarioFim: '20:00',
+    conteudo: 'Temporária',
+    status: 'PLANEJADA',
+  })
+  await aulasService.deleteAula(aulaTmp.id)
+  const aulasList = await aulasService.listAulas({ disciplinaTurmaId: 1, page: 0, size: 50 })
+  assert.equal(aulasList.content.some((a) => a.id === aulaTmp.id), false)
+
+  const avTmp = await avaliacoesService.createAvaliacao({
+    disciplinaTurmaId: 1,
+    periodoId: 1,
+    nomeAvaliacao: 'Avaliação Temporária',
+    tipoAvaliacao: 'PROVA',
+    dataAvaliacao: '2026-06-20',
+    valorTotal: 10,
+    peso: 1,
+  })
+  await avaliacoesService.deleteAvaliacao(avTmp.id)
+  await comentariosService.deleteComentario(comSaude.id)
+
+  const planoTmp = await comentariosService.createPlano({
+    alunoId: 1,
+    dificuldade: 'Tmp',
+    objetivo: 'Tmp',
+    acaoProposta: 'Tmp',
+    dataInicio: '2026-06-01',
+    prazo: '2026-06-15',
+  })
+  await comentariosService.deletePlano(planoTmp.id)
+})
+
+test('Modo 100% local offline (Mock) espelha massa completa do backend (4 cursos, 5 turmas, 38 alunos e predições DS)', async () => {
+  await authService.login({ email: 'ana@exemplo.com', senha: '123456' })
+
+  const cursos = await academicoService.listCursos({ page: 0, size: 20 })
+  assert.equal(cursos.totalElements, 4)
+
+  const alunos = await academicoService.listAlunos({ page: 0, size: 100 })
+  assert.equal(alunos.totalElements, 38)
+
+  const analytics = await indicadoresService.getAnalyticsAvancado()
+  assert.equal(analytics.resumoPorTurma.length, 5)
+  assert.equal(analytics.alunosEmRisco.length, 38)
+  assert.ok(analytics.correlacaoFrequenciaNota > 0.7)
+  assert.ok(analytics.regressaoLinear?.equacao)
+  assert.ok(analytics.distribuicaoRisco.ALTO > 0)
+  assert.ok(analytics.distribuicaoRisco.MEDIO > 0)
+  assert.ok(analytics.distribuicaoRisco.BAIXO > 0)
+})

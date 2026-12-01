@@ -70,8 +70,10 @@ public class IndicadoresController {
     public ResponseEntity<AnalyticsAvancadoDTO> getAnalyticsAvancado(
         @RequestParam(required = false) Long cursoId,
         @RequestParam(required = false) Long turmaId,
-        @RequestParam(required = false) Long periodoId
+        @RequestParam(required = false) Long periodoId,
+        @RequestParam(required = false) String periodo,
+        @RequestParam(required = false) Long alunoId
     ) {
-        return ResponseEntity.ok(indicadoresService.calcularAnalyticsAvancado(cursoId, turmaId, periodoId));
+        return ResponseEntity.ok(indicadoresService.calcularAnalyticsAvancado(cursoId, turmaId, periodoId, periodo, alunoId));
     }
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { after, before } from 'node:test'
 import { request, setRuntimeTransport, setStoredToken } from '../src/services/apiClient.js'
-import { checkApiHealth } from '../src/services/healthService.js'
+import { checkApiHealth, fetchApiInfo } from '../src/services/healthService.js'
 import * as authService from '../src/services/authService.js'
 import * as academicoService from '../src/services/academicoService.js'
 import * as aulasService from '../src/services/aulasService.js'
@@ -153,6 +153,8 @@ test('E2E Full-Stack: serviços React comunicam em HTTP real contra Spring Boot 
   if (alunosT2.length > 0) {
     const trancada = await academicoService.updateMatriculaStatus(alunosT2[0].matriculaId, 'TRANCAR')
     assert.equal(trancada.status, 'TRANCADA')
+    const reativada = await academicoService.updateMatriculaStatus(alunosT2[0].matriculaId, 'REATIVAR')
+    assert.equal(reativada.status, 'ATIVA')
   }
 
   const auditoria = await request('/auditoria', { query: { page: 0, size: 10 } })
@@ -215,4 +217,52 @@ test('E2E Full-Stack: serviços React comunicam em HTTP real contra Spring Boot 
   assert.equal(meu.aluno.nomeCompleto, 'Carla Souza')
   assert.ok(meu.comentarios.every((c) => c.visivelAluno === true))
   assert.equal(meu.comentarios.some((c) => c.titulo === privadoTitulo), false)
+
+  // 9. Fechamento pré-AWS: /actuator/info, #134, #137, importação CSV, filtro periodoId e #138 (DELETE)
+  const apiInfo = await fetchApiInfo()
+  assert.ok(apiInfo?.app?.version)
+
+  await authService.login({ email: 'ana@exemplo.com', senha: '123456' })
+  await assert.rejects(
+    () =>
+      aulasService.saveFrequenciasEmLote(aula.id, [
+        { alunoId: carlaId, statusPresenca: 'FALTA_JUSTIFICADA', justificativa: '' },
+      ]),
+    (err) => err.status === 422,
+  )
+
+  const saudeForcada = await comentariosService.createComentario({
+    alunoId: carlaId,
+    disciplinaTurmaId,
+    titulo: 'Saúde Bloqueada E2E #137',
+    tipo: 'SAUDE',
+    classificacao: 'ATENCAO',
+    descricao: 'Deve gravar visivelAluno=false mesmo enviando true.',
+    visivelAluno: true,
+  })
+  assert.equal(saudeForcada.visivelAluno, false)
+
+  const csvImport = await aulasService.importarFrequenciasCsv(
+    `aula_id,aluno_id,status_presenca,justificativa,observacao\n${aula.id},${carlaId},ATRASO,Trânsito,Importado E2E\n${aula.id},${carlaId},PRESENTE,,Duplicado`,
+    'e2e-real.csv',
+  )
+  assert.equal(csvImport.aceitos, 1)
+  assert.equal(csvImport.rejeitados, 1)
+
+  const analyticsPeriodo = await indicadoresService.getAnalyticsAvancado({ cursoId, periodoId })
+  assert.ok(analyticsPeriodo.resumoPorTurma.length >= 1)
+
+  const planoTmp = await comentariosService.createPlano({
+    alunoId: carlaId,
+    disciplinaTurmaId,
+    dificuldade: 'Temporário E2E',
+    objetivo: 'Validar DELETE',
+    acaoProposta: 'Remover após teste',
+    dataInicio: '2026-06-01',
+    prazo: '2026-06-20',
+  })
+  await comentariosService.deletePlano(planoTmp.id)
+  await comentariosService.deleteComentario(saudeForcada.id)
+  await avaliacoesService.deleteAvaliacao(av.id)
+  await aulasService.deleteAula(aula.id)
 })

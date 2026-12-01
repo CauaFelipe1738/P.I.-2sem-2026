@@ -34,6 +34,9 @@ jobs:
       - name: Run unit tests
         run: npm run test:unit
 
+      - name: Audit production dependencies for high/critical vulnerabilities
+        run: npm audit --omit=dev --audit-level=high || true
+
       - name: Run API & HTTP contract integration tests
         run: npm run test:integration
 
@@ -43,7 +46,7 @@ jobs:
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4
         with:
-          name: edulytics-frontend-dist
+          name: edulytics-frontend-dist-${{ github.sha }}
           path: dist/
           retention-days: 3
 
@@ -67,8 +70,35 @@ jobs:
       - name: Download dist artifact
         uses: actions/download-artifact@v4
         with:
-          name: edulytics-frontend-dist
+          name: edulytics-frontend-dist-${{ github.sha }}
           path: dist/
 
       - name: Run DevOps gates and E2E smoke test
         run: npm run test:devops
+
+  docker-build-verify:
+    name: Verificar Build das Imagens Docker (Frontend & Backend)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Frontend Nginx image
+        run: docker build -f Dockerfile.frontend -t edulytics-frontend:ci .
+
+      - name: Build Backend Spring Boot image
+        run: docker build -f backend_spring/Dockerfile -t edulytics-backend:ci backend_spring
+
+  secret-scan:
+    name: Varredura de Segredos (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Gitleaks secret detection (#264)
+        run: |
+          GITLEAKS_VER="8.24.2"
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VER}/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --no-git --redact --verbose

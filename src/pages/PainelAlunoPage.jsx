@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useApiQuery } from '../hooks/useApiQuery.js'
 import { getApiMode } from '../services/apiClient.js'
-import { checkApiHealth } from '../services/healthService.js'
 import * as indicadoresService from '../services/indicadoresService.js'
 import { CORTE_PRESENCA_PERCENTUAL, STATUS_PRESENCA_LABELS } from '../utils/checklists.js'
 import { formatarNota, formatarPercentual } from '../utils/academicMetrics.js'
@@ -14,22 +13,7 @@ export default function PainelAlunoPage() {
   const { usuario, logout } = useAuth()
   const navigate = useNavigate()
   const [disciplinaTurmaId, setDisciplinaTurmaId] = useState('')
-  const [health, setHealth] = useState(() => ({
-    status: getApiMode() === 'mock' ? 'UP' : 'CHECKING',
-    mode: getApiMode(),
-  }))
-
-  useEffect(() => {
-    const controller = new AbortController()
-    checkApiHealth({ signal: controller.signal })
-      .then((res) => setHealth(res))
-      .catch((err) => {
-        if (err?.name !== 'AbortError') {
-          setHealth({ status: 'DOWN', mode: getApiMode() })
-        }
-      })
-    return () => controller.abort()
-  }, [])
+  const apiMode = getApiMode()
 
   const desempenhoBaseQuery = useApiQuery(
     (signal) => indicadoresService.getMeuDesempenho(undefined, signal),
@@ -86,17 +70,14 @@ export default function PainelAlunoPage() {
             )}
           </div>
           <div className="flex items-center gap-2">
-            <span
-              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                health.mode === 'mock'
-                  ? 'bg-blue-50 text-blue-700'
-                  : health.status === 'UP'
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'bg-rose-50 text-rose-700'
-              }`}
-            >
-              {health.mode === 'mock' ? 'Mock /api/v1' : `API HTTP · ${health.status}`}
-            </span>
+            {apiMode === 'mock' && (
+              <span
+                title="Executando com dados simulados localmente (sem backend real)"
+                className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800"
+              >
+                Modo Mock
+              </span>
+            )}
             <button
               type="button"
               onClick={handleLogout}
@@ -174,7 +155,7 @@ export default function PainelAlunoPage() {
                 {dados.notas?.length === 0 ? (
                   <div className="mt-3"><EmptyState title="Nenhuma avaliação lançada" /></div>
                 ) : (
-                  <ul className="mt-3 space-y-2 text-xs">
+                  <ul className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1 text-xs">
                     {dados.notas.map((n) => (
                       <li key={n.id} className="rounded-lg border border-slate-200 p-3">
                         <div className="flex items-center justify-between">
@@ -225,7 +206,7 @@ export default function PainelAlunoPage() {
               {dados.comentarios?.length === 0 ? (
                 <div className="mt-3"><EmptyState title="Nenhuma observação compartilhada até o momento" /></div>
               ) : (
-                <div className="mt-3 space-y-2">
+                <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
                   {dados.comentarios.map((c) => (
                     <article key={c.id} className="rounded-lg border border-slate-200 p-3 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">

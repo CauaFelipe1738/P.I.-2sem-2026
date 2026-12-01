@@ -102,8 +102,10 @@ export default function AprendizagemPage() {
 
     setSalvandoCom(true)
     try {
+      const visivelFinal = comForm.tipo === 'SAUDE' ? false : Boolean(comForm.visivelAluno)
       const payload = {
         ...comForm,
+        visivelAluno: visivelFinal,
         alunoId: targetAlunoId,
         disciplinaTurmaId: disciplinaTurmaId || null,
       }
@@ -170,6 +172,38 @@ export default function AprendizagemPage() {
       setErro(error)
     } finally {
       setSalvandoPlano(false)
+    }
+  }
+
+  async function excluirComentario(c) {
+    if (typeof window !== 'undefined' && !window.confirm(`Deseja excluir o comentário "${c.titulo}"?`)) {
+      return
+    }
+    setErro(null)
+    setMensagem('')
+    try {
+      await comentariosService.deleteComentario(c.id)
+      if (editingComentarioId === c.id) setEditingComentarioId(null)
+      setMensagem('Comentário pedagógico excluído.')
+      comentariosQuery.refetch()
+    } catch (error) {
+      setErro(error)
+    }
+  }
+
+  async function excluirPlano(p) {
+    if (typeof window !== 'undefined' && !window.confirm(`Deseja excluir o plano de acompanhamento de ${p.alunoNome}?`)) {
+      return
+    }
+    setErro(null)
+    setMensagem('')
+    try {
+      await comentariosService.deletePlano(p.id)
+      if (editingPlanoId === p.id) setEditingPlanoId(null)
+      setMensagem('Plano de acompanhamento excluído.')
+      planosQuery.refetch()
+    } catch (error) {
+      setErro(error)
     }
   }
 
@@ -263,8 +297,16 @@ export default function AprendizagemPage() {
             <label className="text-xs font-semibold">
               Tipo
               <select
+                aria-label="Tipo de comentário"
                 value={comForm.tipo}
-                onChange={(e) => setComForm({ ...comForm, tipo: e.target.value })}
+                onChange={(e) => {
+                  const proximoTipo = e.target.value
+                  setComForm((prev) => ({
+                    ...prev,
+                    tipo: proximoTipo,
+                    visivelAluno: proximoTipo === 'SAUDE' ? false : prev.visivelAluno,
+                  }))
+                }}
                 className="mt-1 h-9 w-full rounded-lg border border-slate-300 px-2.5 text-xs font-normal"
               >
                 {TIPOS_COMENTARIO.map((t) => (
@@ -321,15 +363,24 @@ export default function AprendizagemPage() {
             />
           </label>
 
-          <label className="flex items-center gap-2 rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700">
-            <input
-              type="checkbox"
-              checked={comForm.visivelAluno}
-              onChange={(e) => setComForm({ ...comForm, visivelAluno: e.target.checked })}
-              className="size-4 accent-[#2875df]"
-            />
-            Visível no painel do aluno (LGPD: mantenha desmarcado para notas internas ou de saúde)
-          </label>
+          {comForm.tipo === 'SAUDE' ? (
+            <p
+              role="note"
+              className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs font-medium text-amber-900"
+            >
+              LGPD: Comentários do tipo <strong>Saúde</strong> têm visibilidade bloqueada automaticamente no painel do aluno.
+            </p>
+          ) : (
+            <label className="flex items-center gap-2 rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                checked={comForm.visivelAluno}
+                onChange={(e) => setComForm({ ...comForm, visivelAluno: e.target.checked })}
+                className="size-4 accent-[#2875df]"
+              />
+              Visível no painel do aluno (LGPD: mantenha desmarcado para notas internas)
+            </label>
+          )}
 
           <button
             type="submit"
@@ -462,7 +513,7 @@ export default function AprendizagemPage() {
           ) : comentarios.length === 0 ? (
             <div className="mt-3"><EmptyState title="Nenhum comentário encontrado" /></div>
           ) : (
-            <div className="mt-3 space-y-3">
+            <div className="mt-3 max-h-[420px] space-y-3 overflow-y-auto pr-1">
               {comentarios.map((c) => (
                 <article key={c.id} className="rounded-lg border border-slate-200 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -478,25 +529,34 @@ export default function AprendizagemPage() {
                   )}
                   <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
                     <span>{c.visivelAluno ? 'Visível para o aluno' : 'Restrito aos docentes (LGPD)'}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingComentarioId(c.id)
-                        setComForm({
-                          alunoId: String(c.alunoId),
-                          titulo: c.titulo,
-                          tipo: c.tipo,
-                          classificacao: c.classificacao || 'NEUTRO',
-                          descricao: c.descricao,
-                          acaoAcompanhamento: c.acaoAcompanhamento || '',
-                          checklistItens: c.checklistItens || [],
-                          visivelAluno: Boolean(c.visivelAluno),
-                        })
-                      }}
-                      className="font-semibold text-[#1767d2] hover:underline"
-                    >
-                      Editar
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingComentarioId(c.id)
+                          setComForm({
+                            alunoId: String(c.alunoId),
+                            titulo: c.titulo,
+                            tipo: c.tipo,
+                            classificacao: c.classificacao || 'NEUTRO',
+                            descricao: c.descricao,
+                            acaoAcompanhamento: c.acaoAcompanhamento || '',
+                            checklistItens: c.checklistItens || [],
+                            visivelAluno: c.tipo === 'SAUDE' ? false : Boolean(c.visivelAluno),
+                          })
+                        }}
+                        className="font-semibold text-[#1767d2] hover:underline"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => excluirComentario(c)}
+                        className="font-semibold text-rose-700 hover:underline"
+                      >
+                        Excluir
+                      </button>
+                    </div>
                   </div>
                 </article>
               ))}
@@ -511,7 +571,7 @@ export default function AprendizagemPage() {
           ) : planos.length === 0 ? (
             <div className="mt-3"><EmptyState title="Nenhum plano cadastrado" /></div>
           ) : (
-            <div className="mt-3 space-y-3">
+            <div className="mt-3 max-h-[420px] space-y-3 overflow-y-auto pr-1">
               {planos.map((p) => (
                 <article key={p.id} className="rounded-lg border border-slate-200 p-3">
                   <div className="flex items-center justify-between gap-2">
@@ -523,25 +583,34 @@ export default function AprendizagemPage() {
                   <p className="mt-1 text-xs text-slate-600">Ação: {p.acaoProposta}</p>
                   <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
                     <span>{p.dataInicio} até {p.prazo}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingPlanoId(p.id)
-                        setPlanoForm({
-                          alunoId: String(p.alunoId),
-                          dificuldade: p.dificuldade,
-                          objetivo: p.objetivo,
-                          acaoProposta: p.acaoProposta,
-                          dataInicio: p.dataInicio,
-                          prazo: p.prazo,
-                          status: p.status,
-                          resultado: p.resultado || '',
-                        })
-                      }}
-                      className="font-semibold text-[#1767d2] hover:underline"
-                    >
-                      Editar
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingPlanoId(p.id)
+                          setPlanoForm({
+                            alunoId: String(p.alunoId),
+                            dificuldade: p.dificuldade,
+                            objetivo: p.objetivo,
+                            acaoProposta: p.acaoProposta,
+                            dataInicio: p.dataInicio,
+                            prazo: p.prazo,
+                            status: p.status,
+                            resultado: p.resultado || '',
+                          })
+                        }}
+                        className="font-semibold text-[#1767d2] hover:underline"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => excluirPlano(p)}
+                        className="font-semibold text-rose-700 hover:underline"
+                      >
+                        Excluir
+                      </button>
+                    </div>
                   </div>
                 </article>
               ))}

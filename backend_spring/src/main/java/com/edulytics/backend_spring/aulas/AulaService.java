@@ -130,6 +130,15 @@ public class AulaService {
     }
 
     @Transactional
+    public void excluirAula(Long id) {
+        Aula aula = aulaRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Aula " + id + " não encontrada."));
+        AulaDTO anterior = toDTO(aula);
+        aulaRepository.delete(aula);
+        auditoriaService.registrar("aula", "DELETE", anterior, null);
+    }
+
+    @Transactional
     public AulaDTO realizarAula(Long id, String conteudo) {
         Aula aula = aulaRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Aula " + id + " não encontrada."));
@@ -183,6 +192,7 @@ public class AulaService {
         List<FrequenciaItemDTO> resultado = new ArrayList<>();
         for (FrequenciaItemRequest item : itens) {
             String status = validarStatusPresenca(item.statusPresenca());
+            validarJustificativaFalta(status, item.justificativa());
             String checklistJson = serializeChecklist(item.checklistAula());
             Frequencia freq = frequenciaRepository.findByAulaIdAndAlunoId(aulaId, item.alunoId())
                 .map(existing -> {
@@ -212,10 +222,12 @@ public class AulaService {
         String status = req.statusPresenca() != null && !req.statusPresenca().isBlank()
             ? validarStatusPresenca(req.statusPresenca())
             : freq.getStatusPresenca();
+        String justificativa = req.justificativa() != null ? req.justificativa() : freq.getJustificativa();
+        validarJustificativaFalta(status, justificativa);
         String checklistJson = req.checklistAula() != null ? serializeChecklist(req.checklistAula()) : freq.getChecklistAula();
         freq.aplicarStatus(
             status,
-            req.justificativa() != null ? req.justificativa() : freq.getJustificativa(),
+            justificativa,
             checklistJson,
             req.observacao() != null ? req.observacao() : freq.getObservacao()
         );
@@ -269,6 +281,15 @@ public class AulaService {
             throw new DomainRuleException("Status inválido", "Status de presença inválido: " + status);
         }
         return norm;
+    }
+
+    private void validarJustificativaFalta(String statusPresenca, String justificativa) {
+        if ("FALTA_JUSTIFICADA".equals(statusPresenca) && (justificativa == null || justificativa.isBlank())) {
+            throw new DomainRuleException(
+                "Justificativa obrigatória",
+                "Para registrar FALTA_JUSTIFICADA é obrigatório preencher a justificativa."
+            );
+        }
     }
 
     private Aula.Status parseAulaStatus(String status) {
