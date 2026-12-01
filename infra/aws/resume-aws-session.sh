@@ -5,7 +5,7 @@ set -euo pipefail
 # Uso:
 #   AWS_PROFILE=academy AWS_REGION=us-east-1 bash infra/aws/resume-aws-session.sh
 # Opcoes via variaveis de ambiente:
-#   EC2_TAG_NAME=edulytics-api  EC2_ID=""  RDS_ID=edulytics-db  BRANCH=develop
+#   EC2_TAG_NAME=edulytics-api  EC2_ID=""  RDS_ID=edulytics-db  BRANCH=develop  # gitleaks:allow
 #   ATTACH_EIP=0|1  REBUILD_APP=0|1  SKIP_S3=0|1  SKIP_SMOKE=0|1
 
 AWS_PROFILE="${AWS_PROFILE:-academy}"
