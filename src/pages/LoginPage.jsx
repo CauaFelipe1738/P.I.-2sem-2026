@@ -1,13 +1,26 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext.jsx'
-import { getApiMode } from '../services/apiClient.js'
+import {
+  getApiMode,
+  getDefaultApiMode,
+  isConnectionFailureError,
+  setRuntimeTransport,
+  setStoredToken,
+} from '../services/apiClient.js'
 
 export default function LoginPage() {
   const { isAuthenticated, cargo, login, sessionNotice, clearNotice } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const apiMode = getApiMode()
+  const [apiMode, setApiMode] = useState(() => getApiMode())
+  const defaultApiMode = getDefaultApiMode()
+
+  useEffect(() => {
+    const syncMode = () => setApiMode(getApiMode())
+    window.addEventListener('edulytics:transport-changed', syncMode)
+    return () => window.removeEventListener('edulytics:transport-changed', syncMode)
+  }, [])
 
   const [mostrarSenha, setMostrarSenha] = useState(false)
   const [mostrarRecuperacao, setMostrarRecuperacao] = useState(false)
@@ -28,6 +41,7 @@ export default function LoginPage() {
   const [senha, setSenha] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [erroLogin, setErroLogin] = useState('')
+  const [erroConexao, setErroConexao] = useState(false)
   const [avisoRecuperacao, setAvisoRecuperacao] = useState('')
 
   if (isAuthenticated) {
@@ -41,6 +55,7 @@ export default function LoginPage() {
   async function handleSubmit(event) {
     event.preventDefault()
     setErroLogin('')
+    setErroConexao(false)
     clearNotice()
     setSubmitting(true)
 
@@ -59,16 +74,38 @@ export default function LoginPage() {
       const destino = usuario?.cargo === 'Aluno' ? '/aluno' : '/professor/cursos'
       navigate(destino, { replace: true })
     } catch (error) {
+      setErroConexao(apiMode === 'http' && isConnectionFailureError(error))
       setErroLogin(error?.detail || error?.message || 'Não foi possível autenticar.')
     } finally {
       setSubmitting(false)
     }
   }
 
+  function ativarModoMockLocal() {
+    setStoredToken(null)
+    setRuntimeTransport('mock')
+    setApiMode('mock')
+    setErroLogin('')
+    setErroConexao(false)
+    if (!email) {
+      setEmail('ana@exemplo.com')
+      setSenha('123456')
+    }
+  }
+
+  function voltarModoHttp() {
+    setStoredToken(null)
+    setRuntimeTransport(null)
+    setApiMode(getApiMode())
+    setErroLogin('')
+    setErroConexao(false)
+  }
+
   function preencherDemo(demoEmail) {
     setEmail(demoEmail)
     setSenha('123456')
     setErroLogin('')
+    setErroConexao(false)
   }
 
   function handleRecoverySubmit(event) {
@@ -154,9 +191,23 @@ export default function LoginPage() {
         )}
 
         {erroLogin && (
-          <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
-            {erroLogin}
-          </p>
+          <div role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-800">
+            <p>{erroLogin}</p>
+            {erroConexao && apiMode === 'http' && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-rose-200/80 pt-2">
+                <span className="text-[11px] font-normal text-rose-700">
+                  API externa indisponível? Continue sem dependência de servidor:
+                </span>
+                <button
+                  type="button"
+                  onClick={ativarModoMockLocal}
+                  className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
+                >
+                  Usar Modo Local (Mock)
+                </button>
+              </div>
+            )}
+          </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -248,23 +299,41 @@ export default function LoginPage() {
 
         {apiMode === 'mock' && (
           <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50/70 p-3 text-xs text-slate-700">
-            <p className="font-semibold text-[#1767d2]">
-              Ambiente integrado em modo Mock /api/v1 (seed AWS):
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold text-[#1767d2]">
+                Modo Local 100% Offline (Mock · 38 alunos, 5 turmas):
+              </p>
+              {defaultApiMode === 'http' && (
+                <button
+                  type="button"
+                  onClick={voltarModoHttp}
+                  className="text-[11px] font-semibold text-slate-600 underline hover:text-[#1767d2]"
+                >
+                  Voltar para API (HTTP)
+                </button>
+              )}
+            </div>
             <div className="mt-2 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => preencherDemo('ana@exemplo.com')}
                 className="rounded-md border border-blue-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-blue-50"
               >
-                Professor (ana@exemplo.com)
+                Profa. Ana (TSI/CDS)
+              </button>
+              <button
+                type="button"
+                onClick={() => preencherDemo('bruno@exemplo.com')}
+                className="rounded-md border border-blue-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-blue-50"
+              >
+                Prof. Bruno (ADS)
               </button>
               <button
                 type="button"
                 onClick={() => preencherDemo('carla@exemplo.com')}
                 className="rounded-md border border-blue-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-blue-50"
               >
-                Aluno (carla@exemplo.com)
+                Aluna Carla
               </button>
             </div>
           </div>

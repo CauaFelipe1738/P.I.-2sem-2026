@@ -239,11 +239,32 @@ USE_SAMPLE=1 bash infra/aws/run-analytics-cloud.sh
 
 ## 7. Runbook Operacional: Inicialização, Smoke Test E2E, Rollback e Desligamento (`#167`, `#168`, `#172`)
 
-### 7.1 Inicialização Rápida (Antes da Aula / Banca)
+### 7.1 Inicialização Rápida e Retomada de Nova Sessão AWS Academy (Antes da Aula / Banca)
 
+> **Por que o link `*.sslip.io` sai do ar ao mudar de sessão no AWS Academy?**
+> Ao encerrar o ciclo de 4h do Learner Lab, a AWS pausa automaticamente o **RDS** e a **EC2**. Quando você inicia uma nova sessão (`Start Lab`) e religa a EC2 sem um **Elastic IP** fixo, a instância recebe um **novo IP público** — invalidando o subdomínio `sslip.io` anterior, o `CORS_ALLOWED_ORIGINS` e o certificado Let's Encrypt emitido para o IP antigo.
+
+**Retomada em 1 comando (recomendado — usa AWS SSM, sem precisar abrir porta SSH 22):**
+
+1. No **AWS Academy Learner Lab**, clique em **`Start Lab`** (aguarde o ícone verde), abra **`AWS Details → AWS CLI: Show`** e atualize as credenciais temporárias em `~/.aws/credentials` sob `[academy]`.
+2. Execute o script automatizado de retomada:
+   - **Windows (PowerShell)**:
+     ```powershell
+     .\infra\aws\resume-aws-session.ps1
+     # Opcional: fixar IP com Elastic IP e recompilar código mais recente:
+     .\infra\aws\resume-aws-session.ps1 -AttachElasticIp -RebuildApp
+     ```
+   - **Linux / macOS / Git Bash**:
+     ```bash
+     AWS_PROFILE=academy bash infra/aws/resume-aws-session.sh
+     # Opcional: ATTACH_EIP=1 REBUILD_APP=1 AWS_PROFILE=academy bash infra/aws/resume-aws-session.sh
+     ```
+   O script liga o **RDS (`edulytics-db`)** e a **EC2 (`edulytics-api`)**, obtém o novo IP público, atualiza `APP_DOMAIN` e `CORS_ALLOWED_ORIGINS` no `.env` da EC2 via SSM, reemite o certificado **Let's Encrypt** para o novo `<IP>.sslip.io` se necessário, sobe os containers Docker, sincroniza o **S3** e executa o **Smoke Test E2E (`npm run test:smoke:cloud`)**, exibindo todas as URLs HTTPS prontas.
+
+**Alternativa manual (caso prefira via Console/SSH):**
 1. Iniciar sessão no **AWS Academy Learner Lab** (`Start Lab`).
 2. Se estiverem paradas, iniciar primeiro a instância **RDS (`edulytics-db`)** e depois a **EC2 (`edulytics-api`)**.
-3. Caso o IP público da EC2 tenha mudado ao reiniciar, atualizar o IP no registro DNS (ex.: DuckDNS).
+3. Caso o IP público da EC2 tenha mudado ao reiniciar, atualizar o IP no registro DNS (ex.: DuckDNS ou novo `<IP>.sslip.io` + Certbot).
 4. Conferir que o serviço subiu automaticamente via systemd:
    ```bash
    ssh -i <CHAVE.pem> ec2-user@<IP_EC2> "sudo systemctl status edulytics.service --no-pager"

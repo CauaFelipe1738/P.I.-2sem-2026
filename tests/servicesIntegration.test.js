@@ -223,3 +223,22 @@ test('Regras #133/#134, #136/#137, #138 (DELETE) e importação CSV funcionam vi
   })
   await comentariosService.deletePlano(planoTmp.id)
 })
+
+test('Modo 100% local offline (Mock) espelha massa completa do backend (4 cursos, 5 turmas, 38 alunos e predições DS)', async () => {
+  await authService.login({ email: 'ana@exemplo.com', senha: '123456' })
+
+  const cursos = await academicoService.listCursos({ page: 0, size: 20 })
+  assert.equal(cursos.totalElements, 4)
+
+  const alunos = await academicoService.listAlunos({ page: 0, size: 100 })
+  assert.equal(alunos.totalElements, 38)
+
+  const analytics = await indicadoresService.getAnalyticsAvancado()
+  assert.equal(analytics.resumoPorTurma.length, 5)
+  assert.equal(analytics.alunosEmRisco.length, 38)
+  assert.ok(analytics.correlacaoFrequenciaNota > 0.7)
+  assert.ok(analytics.regressaoLinear?.equacao)
+  assert.ok(analytics.distribuicaoRisco.ALTO > 0)
+  assert.ok(analytics.distribuicaoRisco.MEDIO > 0)
+  assert.ok(analytics.distribuicaoRisco.BAIXO > 0)
+})

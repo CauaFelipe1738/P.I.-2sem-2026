@@ -40,9 +40,54 @@ export function getApiBaseUrl() {
   return String(raw).replace(/\/+$/, '')
 }
 
+export function getDefaultApiMode() {
+  const env = readEnv()
+  const modeEnv = env.VITE_API_MODE || globalThis.process?.env?.VITE_API_MODE
+  if (modeEnv === 'mock') return 'mock'
+  if (modeEnv === 'http') return 'http'
+  if (getApiBaseUrl()) return 'http'
+  return 'mock'
+}
+
+function readQueryTransportOverride() {
+  try {
+    const search = typeof window !== 'undefined' ? window.location?.search : ''
+    if (!search) return null
+    const params = new URLSearchParams(search)
+    const requested = String(params.get('mode') || '').trim().toLowerCase()
+    if (requested === 'mock' || requested === 'http') return requested
+    if (requested === 'auto' || requested === 'reset') return 'auto'
+  } catch {
+    // Ignora indisponibilidade de window.location
+  }
+  return null
+}
+
 export function getApiMode() {
   if (runtimeTransportOverride === 'http' || runtimeTransportOverride === 'mock') {
     return runtimeTransportOverride
+  }
+
+  const queryMode = readQueryTransportOverride()
+  if (queryMode === 'auto') {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem(TRANSPORT_KEY)
+      }
+    } catch {
+      // Ignora indisponibilidade de sessionStorage
+    }
+    return getDefaultApiMode()
+  }
+  if (queryMode === 'mock' || queryMode === 'http') {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(TRANSPORT_KEY, queryMode)
+      }
+    } catch {
+      // Ignora indisponibilidade de sessionStorage
+    }
+    return queryMode
   }
 
   try {
@@ -54,12 +99,13 @@ export function getApiMode() {
     // Ignora indisponibilidade de sessionStorage
   }
 
-  const env = readEnv()
-  const modeEnv = env.VITE_API_MODE || globalThis.process?.env?.VITE_API_MODE
-  if (modeEnv === 'mock') return 'mock'
-  if (modeEnv === 'http') return 'http'
-  if (getApiBaseUrl()) return 'http'
-  return 'mock'
+  return getDefaultApiMode()
+}
+
+export function isConnectionFailureError(error) {
+  if (!error) return false
+  const status = Number(error.status)
+  return status === 0 || status === 408 || status === 502 || status === 503 || status === 504
 }
 
 export function setRuntimeTransport(mode) {
@@ -71,6 +117,9 @@ export function setRuntimeTransport(mode) {
     }
   } catch {
     // Ignora indisponibilidade de sessionStorage
+  }
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('edulytics:transport-changed', { detail: { mode: mode || getDefaultApiMode() } }))
   }
 }
 

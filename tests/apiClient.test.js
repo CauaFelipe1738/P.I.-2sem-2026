@@ -4,6 +4,8 @@ import {
   ApiError,
   buildUrl,
   getApiMode,
+  getDefaultApiMode,
+  isConnectionFailureError,
   request,
   requestRoot,
   setRuntimeTransport,
@@ -135,5 +137,30 @@ test('getApiMode respeita VITE_API_MODE=http em mesma origem sem VITE_API_URL e 
 
     if (prevUrl === undefined) delete process.env.VITE_API_URL
     else process.env.VITE_API_URL = prevUrl
+  }
+})
+
+test('getApiMode suporta query string ?mode=mock|http|auto e isConnectionFailureError identifica falhas de rede', () => {
+  const prevMode = process.env.VITE_API_MODE
+  setRuntimeTransport(null)
+  process.env.VITE_API_MODE = 'http'
+
+  try {
+    assert.equal(getDefaultApiMode(), 'http')
+
+    globalThis.window = { location: { search: '?mode=mock' } }
+    assert.equal(getApiMode(), 'mock')
+
+    globalThis.window = { location: { search: '?mode=auto' } }
+    assert.equal(getApiMode(), 'http')
+
+    assert.equal(isConnectionFailureError({ status: 0 }), true)
+    assert.equal(isConnectionFailureError({ status: 408 }), true)
+    assert.equal(isConnectionFailureError({ status: 503 }), true)
+    assert.equal(isConnectionFailureError({ status: 401 }), false)
+    assert.equal(isConnectionFailureError({ status: 422 }), false)
+  } finally {
+    if (prevMode === undefined) delete process.env.VITE_API_MODE
+    else process.env.VITE_API_MODE = prevMode
   }
 })
